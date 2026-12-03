@@ -34,55 +34,56 @@ export const Profile = () => {
   }, []);
 
   return (
-    <div className="flex items-center">
-      <div className="mg-frame relative w-[150px] h-[150px] md:hover:w-[256px] md:hover:h-[256px] duration-300">
+    <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-7">
+      <div className="mg-frame relative shrink-0 w-[132px] h-[132px] sm:w-[150px] sm:h-[150px] md:hover:w-[224px] md:hover:h-[224px] transition-all duration-300">
         {loading ? (
-          <div className="absolute inset-0 rounded-xl bg-white/[0.06] border border-[rgb(var(--primary-text-rgb)_/_0.15)] flex items-center justify-center">
-            <div className="w-8 h-8 border-[3px] border-[rgb(var(--primary-text-rgb))] border-t-transparent rounded-full animate-spin opacity-60" />
+          <div className="absolute inset-0 rounded-[4px] bg-white/[0.06] flex items-center justify-center">
+            <div className="w-7 h-7 border-[3px] border-[rgb(var(--primary-text-rgb))] border-t-transparent rounded-full animate-spin opacity-60" />
           </div>
         ) : avatarUrl ? (
           <Image
             src={avatarUrl}
             fill
-            alt="Picture of the author"
-            className="rounded-xl object-cover"
-            sizes="(max-width: 768px) 150px, 256px"
+            alt="Le Thanh Dat"
+            className="rounded-[4px] object-cover"
+            sizes="(max-width: 768px) 150px, 224px"
           />
         ) : (
-          <div className="absolute inset-0 rounded-xl bg-white/[0.06] border border-[rgb(var(--primary-text-rgb)_/_0.15)] flex items-center justify-center">
+          <div className="absolute inset-0 rounded-[4px] bg-white/[0.06] flex items-center justify-center">
             <FontAwesomeIcon
               icon={faUser}
               className="secondary-color-text opacity-40"
-              style={{ width: "52px", height: "52px" }}
+              style={{ width: "48px", height: "48px" }}
             />
           </div>
         )}
       </div>
-      <div className="pl-5">
-        <div className="flex justify-around w-32">
+
+      <div className="flex flex-col gap-3">
+        <div>
+          <p className="font-heading text-lg sm:text-xl font-bold tracking-tight secondary-color-text leading-snug">
+            Le Thanh Dat
+          </p>
+          <p className="text-sm secondary-color-text opacity-70 italic mt-0.5">
+            &ldquo;Simplicity is the ultimate sophistication.&rdquo;
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
           {socialLinks.map(({ uri, icon, label }, index) => (
             <a
               href={uri}
               key={index}
               aria-label={label}
+              title={label}
               target="_blank"
               rel="noopener noreferrer"
+              className="mg-icon-btn"
             >
-              <FontAwesomeIcon
-                icon={icon}
-                className="cursor-pointer duration-300 rounded-md hover:opacity-80"
-                style={{
-                  color: "var(--color-primary-text)",
-                  width: "20px",
-                  height: "20px",
-                }}
-              />
+              <FontAwesomeIcon icon={icon} className="w-4 h-4" />
             </a>
           ))}
         </div>
-        <p className="text-sm pt-2 duration-1000">
-          <i>&quot;Simplicity is the ultimate sophistication.&quot;</i>
-        </p>
       </div>
     </div>
   );

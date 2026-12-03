@@ -309,3 +309,70 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   transform: translate(-1px, -1px) rotate(-1.5deg);
   box-shadow: 3px 3px 0 rgb(var(--primary-text-rgb) / 0.6);
 }
+
+/* ---------- navbar: tactile ink-on-paper panel buttons ---------- */
+.mg-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  border: 2px solid rgb(var(--primary-text-rgb) / 0.85);
+  border-radius: 4px;
+  background: var(--color-primary-bg);
+  color: var(--color-primary-text);
+  box-shadow: 3px 3px 0 rgb(var(--primary-text-rgb) / 0.85);
+  font-family: var(--font-heading), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.mg-nav-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 rgb(var(--primary-text-rgb) / 0.95);
+}
+.mg-nav-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 rgb(var(--primary-text-rgb) / 0.95);
+}
+.mg-nav-btn.is-active {
+  background: var(--color-primary-text);
+  color: var(--color-primary-bg);
+  border-color: var(--color-primary-text);
+  box-shadow: 2px 2px 0 rgb(var(--primary-text-rgb) / 0.35);
+}
+.mg-nav-btn.is-active:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 rgb(var(--primary-text-rgb) / 0.45);
+}
+
+/* compact ink frame for social icons */
+.mg-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid rgb(var(--primary-text-rgb) / 0.45);
+  border-radius: 4px;
+  background: var(--color-primary-bg);
+  color: var(--color-primary-text);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.mg-icon-btn:hover {
+  border-color: rgb(var(--primary-text-rgb) / 0.9);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 rgb(var(--primary-text-rgb) / 0.85);
+}
+.mg-icon-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 rgb(var(--primary-text-rgb) / 0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-nav-btn,
+  .mg-icon-btn {
+    transition: none;
+  }
+}

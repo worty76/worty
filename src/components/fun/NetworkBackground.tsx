@@ -3,17 +3,19 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Living service-mesh background.
+ * Living distributed-systems schematic background (ink-on-paper edition).
  *
- * A quiet graph of "services" (nodes) wired to their nearest neighbours.
- * Requests (packets) hop from service to service; nodes pulse when they
- * receive one. Every so often a node goes down — traffic reroutes around it,
- * dropped packets fizzle out — and then it recovers. The cursor lights up the
- * links around it, and a click fans a request out from the closest service.
+ * Replaces a generic constellation mesh with an engineering-notebook / manga
+ * schematic:
+ * - Whisper-quiet blueprint dot grid on paper
+ * - Ink-framed square & diamond service nodes (matching .mg-panel / .mg-section)
+ * - 45-degree chamfered schematic routes (PCB / architecture-diagram feel)
+ * - Traveling request packets with ink tails, chaos-monkey node outages with
+ *   automatic rerouting, and hover/click inspection brackets
  *
- * Readability first: the graph fades out behind the centre content column,
- * runs at low contrast, is theme-aware (reads --primary-text-rgb) and renders
- * one static frame under prefers-reduced-motion.
+ * Readability first: fades down behind the reading column, blooms cleanly in
+ * open margins, pauses when the tab is hidden, syncs with theme flips, and
+ * renders a single crisp schematic frame under prefers-reduced-motion.
  */
 
 type RGB = { r: number; g: number; b: number };
@@ -23,14 +25,15 @@ interface Node {
   y: number;
   bx: number;
   by: number;
-  r: number;
+  size: number;
+  kind: "box" | "diamond";
   ph: number;
   load: number;
   down: number; // seconds left offline (0 = healthy)
-  heal: number; // 0..1 pulse when it comes back
+  heal: number; // 0..1 pulse when it recovers
   label: string | null;
   nbrs: number[];
-  fade: number; // 0..1 visibility (content-column fade)
+  fade: number; // 0..1 visibility (reading-column fade)
 }
 
 interface Packet {
@@ -43,14 +46,62 @@ interface Packet {
   dropped: number; // >0 while fizzling out
 }
 
+interface Ripple {
+  x: number;
+  y: number;
+  age: number; // 0..1
+}
+
 const LABELS = [
-  "api-gateway", "auth", "orders", "users", "payments", "queue", "cache", "postgres",
-  "worker", "events", "search", "notify", "mqtt", "redis", "billing", "inventory",
-  "ws", "cron", "metrics", "rabbitmq",
+  "api-gw", "grpc", "raft", "etcd", "nats", "redis", "postgres", "kafka",
+  "worker", "auth", "orders", "events", "cache", "queue", "metrics", "cron",
+  "ws-hub", "ledger", "search", "notify",
 ];
 
-const CONTENT_W = 1100; // keep in sync with the page max width
-const MOUSE_R = 180;
+const MOUSE_R = 190;
+
+/**
+ * Computes a 45-degree chamfered polyline (3 points: A -> elbow -> B)
+ * so links look like a clean architecture diagram / PCB schematic.
+ */
+function chamferElbow(ax: number, ay: number, bx: number, by: number): [number, number] {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const adx = Math.abs(dx);
+  const ady = Math.abs(dy);
+  if (adx > ady) {
+    // horizontal then 45-deg diagonal
+    const straight = adx - ady;
+    return [ax + Math.sign(dx) * straight, ay];
+  } else {
+    // vertical then 45-deg diagonal
+    const straight = ady - adx;
+    return [ax, ay + Math.sign(dy) * straight];
+  }
+}
+
+/** Evaluates a point at normalized distance t (0..1) along A -> E -> B */
+function pointOnChamfer(
+  ax: number,
+  ay: number,
+  ex: number,
+  ey: number,
+  bx: number,
+  by: number,
+  t: number
+): [number, number] {
+  const d1 = Math.hypot(ex - ax, ey - ay);
+  const d2 = Math.hypot(bx - ex, by - ey);
+  const total = d1 + d2;
+  if (total < 1e-4) return [ax, ay];
+  const dist = t * total;
+  if (dist <= d1 && d1 > 0) {
+    const u = dist / d1;
+    return [ax + (ex - ax) * u, ay + (ey - ay) * u];
+  }
+  const u = d2 > 0 ? (dist - d1) / d2 : 1;
+  return [ex + (bx - ex) * u, ey + (by - ey) * u];
+}
 
 export function NetworkBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -68,29 +119,51 @@ export function NetworkBackground() {
     let h = 0;
     let last = 0;
     let time = 0;
-    let nextFail = 6;
+    let nextFail = 6.5;
     let spawnAcc = 0;
-    let rgb: RGB = { r: 221, g: 198, b: 182 };
+    let inkRgb: RGB = { r: 221, g: 198, b: 182 };
+    let paperRgb: RGB = { r: 38, g: 34, b: 35 };
     const mouse = { x: -9999, y: -9999 };
     let nodes: Node[] = [];
     let packets: Packet[] = [];
+    let ripples: Ripple[] = [];
 
     const readTheme = () => {
-      const c = getComputedStyle(document.documentElement)
-        .getPropertyValue("--primary-text-rgb")
-        .trim()
-        .split(/\s+/)
-        .map(Number);
-      if (c.length === 3 && c.every((n) => !Number.isNaN(n))) rgb = { r: c[0], g: c[1], b: c[2] };
+      const style = getComputedStyle(document.documentElement);
+      const parse = (prop: string, fallback: RGB): RGB => {
+        const c = style
+          .getPropertyValue(prop)
+          .trim()
+          .split(/\s+/)
+          .map(Number);
+        return c.length === 3 && c.every((n) => !Number.isNaN(n))
+          ? { r: c[0], g: c[1], b: c[2] }
+          : fallback;
+      };
+      inkRgb = parse("--primary-text-rgb", inkRgb);
+      paperRgb = parse("--primary-bg-rgb", paperRgb);
     };
-    const col = (a: number) => `rgba(${rgb.r},${rgb.g},${rgb.b},${a.toFixed(3)})`;
 
-    /** 0.28 inside the reading column, 1 in the margins */
-    const fadeAt = (x: number) => {
-      if (w < CONTENT_W + 160) return 0.5;
-      const half = CONTENT_W / 2;
-      const d = Math.abs(x - w / 2) - half + 40;
-      return 0.28 + 0.72 * Math.min(1, Math.max(0, d / 140));
+    const ink = (a: number) => `rgba(${inkRgb.r},${inkRgb.g},${inkRgb.b},${a.toFixed(3)})`;
+    const paper = (a: number) => `rgba(${paperRgb.r},${paperRgb.g},${paperRgb.b},${a.toFixed(3)})`;
+
+    /**
+     * Softly fades behind the left-aligned reading column (~680px wide inside
+     * the 1100px frame), while letting the right open space & outer margins
+     * stay crisp and legible.
+     */
+    const fadeAt = (x: number, y: number) => {
+      if (w < 768) return 0.36;
+      const containerW = Math.min(w * 0.95, 1100);
+      const containerLeft = (w - containerW) / 2;
+      // Prose lives on the left ~680px of the container
+      const proseLeft = containerLeft + 10;
+      const proseRight = Math.min(containerLeft + 710, containerLeft + containerW - 40);
+      const inY = y > 70 && y < h - 40;
+      if (!inY) return 0.55;
+      if (x >= proseLeft && x <= proseRight) return 0.22;
+      const dist = x < proseLeft ? proseLeft - x : x - proseRight;
+      return 0.22 + 0.78 * Math.min(1, dist / 140);
     };
 
     const build = () => {
@@ -101,48 +174,57 @@ export function NetworkBackground() {
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // jittered grid → evenly spread but organic
-      const cell = w < 640 ? 118 : 150;
+      // Jittered architectural grid
+      const cell = w < 640 ? 124 : 158;
       const cols = Math.ceil(w / cell) + 1;
       const rows = Math.ceil(h / cell) + 1;
       nodes = [];
       let li = 0;
+
       for (let cy = 0; cy < rows; cy++) {
         for (let cx = 0; cx < cols; cx++) {
-          if (Math.random() < 0.18) continue;
-          const bx = (cx - 0.25 + Math.random() * 0.8) * cell;
-          const by = (cy - 0.25 + Math.random() * 0.8) * cell;
-          const fade = fadeAt(bx);
+          if (Math.random() < 0.2) continue;
+          const bx = (cx - 0.2 + Math.random() * 0.72) * cell;
+          const by = (cy - 0.2 + Math.random() * 0.72) * cell;
+          const fade = fadeAt(bx, by);
+          const isHub = Math.random() < 0.28;
           nodes.push({
             x: bx,
             y: by,
             bx,
             by,
-            r: 1.8 + Math.random() * 1.6,
+            size: isHub ? 5.2 : 3.6,
+            kind: isHub ? "diamond" : "box",
             ph: Math.random() * Math.PI * 2,
             load: 0,
             down: 0,
             heal: 0,
-            label: fade > 0.9 && w >= 900 && Math.random() < 0.32 ? LABELS[li++ % LABELS.length] : null,
+            label:
+              fade > 0.72 && w >= 960 && Math.random() < 0.42
+                ? LABELS[li++ % LABELS.length]
+                : null,
             nbrs: [],
             fade,
           });
         }
       }
-      // connect each node to its 2–3 nearest neighbours
-      const maxD = cell * 1.9;
+
+      // Wire each service to its 2–3 nearest neighbours
+      const maxD = cell * 1.85;
       nodes.forEach((n, i) => {
         const near = nodes
           .map((m, j) => ({ j, d: Math.hypot(m.bx - n.bx, m.by - n.by) }))
           .filter((o) => o.j !== i && o.d < maxD)
           .sort((a, b) => a.d - b.d)
-          .slice(0, 2 + (Math.random() < 0.4 ? 1 : 0));
+          .slice(0, 2 + (Math.random() < 0.35 ? 1 : 0));
         near.forEach(({ j }) => {
           if (!n.nbrs.includes(j)) n.nbrs.push(j);
           if (!nodes[j].nbrs.includes(i)) nodes[j].nbrs.push(i);
         });
       });
+
       packets = [];
+      ripples = [];
     };
 
     const healthyNbr = (at: number, avoid: number) => {
@@ -154,12 +236,13 @@ export function NetworkBackground() {
       if (nodes[from].down > 0) return;
       const dest = to >= 0 ? to : healthyNbr(from, -1);
       if (dest < 0) return;
+      const dist = Math.max(48, Math.hypot(nodes[dest].bx - nodes[from].bx, nodes[dest].by - nodes[from].by));
       packets.push({
         from,
         to: dest,
         t: 0,
-        speed: (req ? 210 : 95 + Math.random() * 70) / Math.max(40, Math.hypot(nodes[dest].bx - nodes[from].bx, nodes[dest].by - nodes[from].by)),
-        hops: req ? 3 : 1 + Math.floor(Math.random() * 4),
+        speed: (req ? 220 : 88 + Math.random() * 64) / dist,
+        hops: req ? 3 : 1 + Math.floor(Math.random() * 3),
         req,
         dropped: 0,
       });
@@ -167,31 +250,41 @@ export function NetworkBackground() {
 
     const update = (dt: number) => {
       time += dt;
-      // gentle drift
+
       for (const n of nodes) {
-        n.x = n.bx + Math.sin(time * 0.25 + n.ph) * 5;
-        n.y = n.by + Math.cos(time * 0.21 + n.ph) * 5;
-        n.load = Math.max(0, n.load - dt * 1.6);
-        n.heal = Math.max(0, n.heal - dt * 0.9);
+        n.x = n.bx + Math.sin(time * 0.22 + n.ph) * 3.5;
+        n.y = n.by + Math.cos(time * 0.18 + n.ph) * 3.5;
+        n.load = Math.max(0, n.load - dt * 1.5);
+        n.heal = Math.max(0, n.heal - dt * 0.85);
         if (n.down > 0) {
           n.down -= dt;
           if (n.down <= 0) n.heal = 1;
         }
       }
-      // chaos monkey: take a random service down now and then
+
+      // Click shockwave ripples
+      ripples = ripples
+        .map((r) => ({ ...r, age: r.age + dt * 1.5 }))
+        .filter((r) => r.age < 1);
+
+      // Chaos monkey: occasionally take a service offline so traffic reroutes
       nextFail -= dt;
       if (nextFail <= 0 && nodes.length) {
         nextFail = 7 + Math.random() * 8;
         const n = nodes[Math.floor(Math.random() * nodes.length)];
-        if (n.down <= 0) n.down = 3.5 + Math.random() * 2;
+        if (n.down <= 0) n.down = 3.5 + Math.random() * 2.2;
       }
-      // background traffic
-      spawnAcc += dt * Math.min(14, nodes.length * 0.12);
+
+      // Ambient traffic
+      spawnAcc += dt * Math.min(11, nodes.length * 0.1);
       while (spawnAcc > 1) {
         spawnAcc -= 1;
-        if (packets.length < 70 && nodes.length) spawn(Math.floor(Math.random() * nodes.length));
+        if (packets.length < 55 && nodes.length) {
+          spawn(Math.floor(Math.random() * nodes.length));
+        }
       }
-      // move packets
+
+      // Advance packets
       const next: Packet[] = [];
       for (const p of packets) {
         if (p.dropped > 0) {
@@ -206,59 +299,123 @@ export function NetworkBackground() {
         }
         const at = nodes[p.to];
         if (at.down > 0) {
-          // destination is down → the request fails
           p.t = 1;
           p.dropped = 1;
           next.push(p);
           continue;
         }
-        at.load = Math.min(1, at.load + (p.req ? 1 : 0.7));
+        at.load = Math.min(1, at.load + (p.req ? 1 : 0.72));
         if (p.hops > 1) {
-          const nx = healthyNbr(p.to, p.from); // reroutes around dead nodes
+          const nx = healthyNbr(p.to, p.from);
           if (nx >= 0) {
-            const d = Math.max(40, Math.hypot(nodes[nx].bx - at.bx, nodes[nx].by - at.by));
-            next.push({ ...p, from: p.to, to: nx, t: 0, hops: p.hops - 1, speed: (p.req ? 210 : 95 + Math.random() * 70) / d });
+            const d = Math.max(48, Math.hypot(nodes[nx].bx - at.bx, nodes[nx].by - at.by));
+            next.push({
+              ...p,
+              from: p.to,
+              to: nx,
+              t: 0,
+              hops: p.hops - 1,
+              speed: (p.req ? 220 : 88 + Math.random() * 64) / d,
+            });
           }
         }
       }
       packets = next;
     };
 
+    const drawDotGrid = () => {
+      const step = 32;
+      ctx.fillStyle = ink(0.055);
+      for (let y = step / 2; y < h; y += step) {
+        for (let x = step / 2; x < w; x += step) {
+          ctx.fillRect(x, y, 1.2, 1.2);
+        }
+      }
+    };
+
+    const drawBracket = (x: number, y: number, half: number, alpha: number) => {
+      const leg = 4.5;
+      ctx.strokeStyle = ink(alpha);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      // top-left
+      ctx.moveTo(x - half, y - half + leg);
+      ctx.lineTo(x - half, y - half);
+      ctx.lineTo(x - half + leg, y - half);
+      // top-right
+      ctx.moveTo(x + half - leg, y - half);
+      ctx.lineTo(x + half, y - half);
+      ctx.lineTo(x + half, y - half + leg);
+      // bottom-right
+      ctx.moveTo(x + half, y + half - leg);
+      ctx.lineTo(x + half, y + half);
+      ctx.lineTo(x + half - leg, y + half);
+      // bottom-left
+      ctx.moveTo(x - half + leg, y + half);
+      ctx.lineTo(x - half, y + half);
+      ctx.lineTo(x - half, y + half - leg);
+      ctx.stroke();
+    };
+
     const draw = () => {
       ctx.clearRect(0, 0, w, h);
-      const glowAt = (x: number, y: number) => Math.max(0, 1 - Math.hypot(x - mouse.x, y - mouse.y) / MOUSE_R);
 
-      // links
+      // 1. Subtle engineering-notebook dot grid
+      drawDotGrid();
+
+      const glowAt = (x: number, y: number) =>
+        Math.max(0, 1 - Math.hypot(x - mouse.x, y - mouse.y) / MOUSE_R);
+
+      // Find closest node to cursor for subtle inspection bracket
+      let hoveredIdx = -1;
+      let hoverDist = 110;
+      if (mouse.x > -9000) {
+        for (let i = 0; i < nodes.length; i++) {
+          const d = Math.hypot(nodes[i].x - mouse.x, nodes[i].y - mouse.y);
+          if (d < hoverDist) {
+            hoverDist = d;
+            hoveredIdx = i;
+          }
+        }
+      }
+
+      // 2. 45-degree chamfered schematic links
       ctx.lineWidth = 1;
       for (let i = 0; i < nodes.length; i++) {
         const a = nodes[i];
         for (const j of a.nbrs) {
           if (j < i) continue;
           const b = nodes[j];
-          const g = glowAt((a.x + b.x) / 2, (a.y + b.y) / 2);
+          const [ex, ey] = chamferElbow(a.x, a.y, b.x, b.y);
+          const g = Math.max(
+            glowAt((a.x + b.x) / 2, (a.y + b.y) / 2),
+            hoveredIdx === i || hoveredIdx === j ? 0.55 : 0
+          );
           const dead = a.down > 0 || b.down > 0;
-          const alpha = (0.075 + g * 0.3) * Math.min(a.fade, b.fade) * (dead ? 0.35 : 1);
-          ctx.strokeStyle = col(alpha);
-          ctx.setLineDash(dead ? [3, 5] : []);
+          const alpha = (0.085 + g * 0.28) * Math.min(a.fade, b.fade) * (dead ? 0.45 : 1);
+          ctx.strokeStyle = ink(alpha);
+          ctx.setLineDash(dead ? [3, 4] : []);
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
+          ctx.lineTo(ex, ey);
           ctx.lineTo(b.x, b.y);
           ctx.stroke();
         }
       }
       ctx.setLineDash([]);
 
-      // packets with short trails
+      // 3. Traveling request packets along chamfered routes
       for (const p of packets) {
         const a = nodes[p.from];
         const b = nodes[p.to];
+        const [ex, ey] = chamferElbow(a.x, a.y, b.x, b.y);
         const f = Math.min(a.fade, b.fade);
-        const x = a.x + (b.x - a.x) * p.t;
-        const y = a.y + (b.y - a.y) * p.t;
+        const [x, y] = pointOnChamfer(a.x, a.y, ex, ey, b.x, b.y, p.t);
+
         if (p.dropped > 0) {
-          // fizzle: a small expanding ✕
           const s = 3 + (1 - p.dropped) * 5;
-          ctx.strokeStyle = col(0.5 * p.dropped * f);
+          ctx.strokeStyle = ink(0.55 * p.dropped * f);
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.moveTo(x - s, y - s);
           ctx.lineTo(x + s, y + s);
@@ -267,61 +424,132 @@ export function NetworkBackground() {
           ctx.stroke();
           continue;
         }
-        const tail = Math.max(0, p.t - 0.18);
-        const grad = ctx.createLinearGradient(a.x + (b.x - a.x) * tail, a.y + (b.y - a.y) * tail, x, y);
-        grad.addColorStop(0, col(0));
-        grad.addColorStop(1, col((p.req ? 0.8 : 0.42) * f));
+
+        const tailT = Math.max(0, p.t - 0.16);
+        const [tx, ty] = pointOnChamfer(a.x, a.y, ex, ey, b.x, b.y, tailT);
+        const grad = ctx.createLinearGradient(tx, ty, x, y);
+        grad.addColorStop(0, ink(0));
+        grad.addColorStop(1, ink((p.req ? 0.85 : 0.46) * f));
         ctx.strokeStyle = grad;
-        ctx.lineWidth = p.req ? 2 : 1.4;
+        ctx.lineWidth = p.req ? 2.1 : 1.5;
         ctx.beginPath();
-        ctx.moveTo(a.x + (b.x - a.x) * tail, a.y + (b.y - a.y) * tail);
+        ctx.moveTo(tx, ty);
+        // If head and tail straddle the elbow, bend the trail cleanly through it
+        const d1 = Math.hypot(ex - a.x, ey - a.y);
+        const total = d1 + Math.hypot(b.x - ex, b.y - ey);
+        const elbowT = total > 0 ? d1 / total : 0;
+        if (tailT < elbowT && p.t > elbowT) {
+          ctx.lineTo(ex, ey);
+        }
         ctx.lineTo(x, y);
         ctx.stroke();
-        ctx.fillStyle = col((p.req ? 0.95 : 0.6) * f);
-        const s = p.req ? 3.4 : 2.4;
+
+        // Crisp square ink packet head
+        const s = p.req ? 4 : 2.8;
+        ctx.fillStyle = ink((p.req ? 0.95 : 0.68) * f);
         ctx.fillRect(x - s / 2, y - s / 2, s, s);
       }
-      ctx.lineWidth = 1;
 
-      // services
-      ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
-      for (const n of nodes) {
+      // 4. Click ripples (dashed manga ink ring)
+      for (const r of ripples) {
+        const radius = 10 + r.age * 52;
+        ctx.strokeStyle = ink((1 - r.age) * 0.38);
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // 5. Ink-framed service nodes (squares & diamonds)
+      ctx.font = '600 10px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
         const g = glowAt(n.x, n.y);
+        const isHovered = i === hoveredIdx;
         const f = n.fade;
+
         if (n.down > 0) {
-          const blink = 0.5 + 0.5 * Math.sin(time * 8);
-          ctx.strokeStyle = col((0.18 + 0.2 * blink) * f);
-          ctx.setLineDash([2, 3]);
-          ctx.beginPath();
-          ctx.arc(n.x, n.y, n.r + 4, 0, Math.PI * 2);
-          ctx.stroke();
+          const blink = 0.5 + 0.5 * Math.sin(time * 7);
+          const s = n.size + 2.5;
+          ctx.strokeStyle = ink((0.25 + 0.25 * blink) * f);
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([2, 2]);
+          ctx.strokeRect(n.x - s, n.y - s, s * 2, s * 2);
           ctx.setLineDash([]);
         } else {
-          ctx.fillStyle = col((0.22 + n.load * 0.5 + g * 0.5) * f);
-          ctx.beginPath();
-          ctx.arc(n.x, n.y, n.r + n.load * 1.2 + g * 1.5, 0, Math.PI * 2);
-          ctx.fill();
-          if (n.load > 0.05) {
-            ctx.strokeStyle = col(n.load * 0.28 * f);
+          const half = n.size + n.load * 1.1 + (isHovered ? 1.2 : 0);
+          const borderAlpha = (0.32 + n.load * 0.45 + g * 0.42) * f;
+
+          // Paper fill so schematic lines tuck cleanly behind each node
+          ctx.fillStyle = paper(0.92);
+          ctx.strokeStyle = ink(borderAlpha);
+          ctx.lineWidth = 1.3;
+
+          if (n.kind === "diamond") {
             ctx.beginPath();
-            ctx.arc(n.x, n.y, n.r + (1 - n.load) * 14, 0, Math.PI * 2);
+            ctx.moveTo(n.x, n.y - half);
+            ctx.lineTo(n.x + half, n.y);
+            ctx.lineTo(n.x, n.y + half);
+            ctx.lineTo(n.x - half, n.y);
+            ctx.closePath();
+            ctx.fill();
             ctx.stroke();
+          } else {
+            ctx.fillRect(n.x - half, n.y - half, half * 2, half * 2);
+            ctx.strokeRect(n.x - half, n.y - half, half * 2, half * 2);
           }
+
+          // Inner ink core dot
+          const core = 1.3 + n.load * 1.1;
+          ctx.fillStyle = ink((0.45 + n.load * 0.5 + g * 0.4) * f);
+          ctx.fillRect(n.x - core, n.y - core, core * 2, core * 2);
+
+          // Load pulse: crisp expanding square/diamond frame
+          if (n.load > 0.06) {
+            const pHalf = half + (1 - n.load) * 11;
+            ctx.strokeStyle = ink(n.load * 0.28 * f);
+            ctx.lineWidth = 1;
+            ctx.strokeRect(n.x - pHalf, n.y - pHalf, pHalf * 2, pHalf * 2);
+          }
+
+          // Recovery pulse
           if (n.heal > 0) {
-            ctx.strokeStyle = col(n.heal * 0.45 * f);
+            const hHalf = half + (1 - n.heal) * 20;
+            ctx.strokeStyle = ink(n.heal * 0.42 * f);
+            ctx.lineWidth = 1.2;
             ctx.beginPath();
-            ctx.arc(n.x, n.y, n.r + (1 - n.heal) * 26, 0, Math.PI * 2);
+            ctx.moveTo(n.x, n.y - hHalf);
+            ctx.lineTo(n.x + hHalf, n.y);
+            ctx.lineTo(n.x, n.y + hHalf);
+            ctx.lineTo(n.x - hHalf, n.y);
+            ctx.closePath();
             ctx.stroke();
           }
         }
+
+        // Hover inspection bracket
+        if (isHovered && f > 0.2) {
+          drawBracket(n.x, n.y, n.size + 7, 0.55 * Math.max(f, 0.5));
+        }
+
+        // Crisp monospace service tag in open margins
         if (n.label) {
-          ctx.fillStyle = col((n.down > 0 ? 0.22 : 0.13 + g * 0.35) * f);
-          ctx.fillText(n.down > 0 ? `${n.label} ✕` : n.label, n.x + 8, n.y + 3.5);
+          const text = n.down > 0 ? `${n.label} ✕` : n.label;
+          const labelAlpha = (n.down > 0 ? 0.34 : 0.22 + g * 0.42 + (isHovered ? 0.25 : 0)) * f;
+          ctx.fillStyle = ink(labelAlpha);
+          ctx.fillText(text, n.x + n.size + 7, n.y + 3.5);
         }
       }
     };
 
     const loop = (now: number) => {
+      if (document.hidden) {
+        last = now;
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       update(dt);
@@ -335,8 +563,7 @@ export function NetworkBackground() {
       if (reduced) {
         draw();
       } else {
-        // warm up so the first frame already has traffic
-        for (let i = 0; i < 90; i++) update(1 / 30);
+        for (let i = 0; i < 80; i++) update(1 / 30);
         last = performance.now();
         raf = requestAnimationFrame(loop);
       }
@@ -345,7 +572,6 @@ export function NetworkBackground() {
     let resizeT: ReturnType<typeof setTimeout> | null = null;
     let lastW = window.innerWidth;
     const onResize = () => {
-      // mobile URL-bar show/hide only changes height — don't rebuild for that
       if (Math.abs(window.innerWidth - lastW) < 2 && Math.abs(window.innerHeight - h) < 160) {
         h = window.innerHeight;
         return;
@@ -354,20 +580,22 @@ export function NetworkBackground() {
       if (resizeT) clearTimeout(resizeT);
       resizeT = setTimeout(start, 150);
     };
+
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
       mouse.x = e.clientX;
       mouse.y = e.clientY;
     };
+
     const onLeave = () => {
       mouse.x = -9999;
       mouse.y = -9999;
     };
+
     const onDown = (e: PointerEvent) => {
       if (reduced || !nodes.length) return;
       const el = e.target as HTMLElement | null;
       if (el?.closest("a,button,input,textarea,select,[role=button]")) return;
-      // fan a request out from the closest healthy service
       let best = -1;
       let bd = Infinity;
       nodes.forEach((n, i) => {
@@ -379,8 +607,10 @@ export function NetworkBackground() {
       });
       if (best < 0 || bd > 260) return;
       nodes[best].load = 1;
+      ripples.push({ x: nodes[best].x, y: nodes[best].y, age: 0 });
       nodes[best].nbrs.forEach((j) => spawn(best, true, j));
     };
+
     const onMotion = () => {
       reduced = motion.matches;
       start();
@@ -391,7 +621,10 @@ export function NetworkBackground() {
       readTheme();
       if (reduced) draw();
     });
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
 
     window.addEventListener("resize", onResize);
     window.addEventListener("pointermove", onMove, { passive: true });
@@ -414,5 +647,11 @@ export function NetworkBackground() {
     };
   }, []);
 
-  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 h-full w-full" />;
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 -z-10 h-full w-full"
+    />
+  );
 }

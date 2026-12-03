@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { BlogForm } from "@/components/admin/BlogForm";
 import { GalleryForm } from "@/components/admin/GalleryForm";
 import { MusicForm } from "@/components/admin/MusicForm";
@@ -30,6 +31,7 @@ import {
   FaSun,
   FaMoon,
   FaHistory,
+  FaExternalLinkAlt,
 } from "react-icons/fa";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -119,14 +121,14 @@ interface Stats {
 }
 
 const NAV_ITEMS: { key: Tab; label: string; icon: React.ReactNode }[] = [
-  { key: "home", label: "Overview", icon: <FaHome size={16} /> },
-  { key: "blog", label: "Blog Posts", icon: <FaPen size={16} /> },
-  { key: "gallery", label: "Gallery", icon: <FaImages size={16} /> },
-  { key: "music", label: "Music", icon: <FaMusic size={16} /> },
-  { key: "bucketlist", label: "Bucket List", icon: <FaList size={16} /> },
-  { key: "projects", label: "Projects", icon: <FaCode size={16} /> },
-  { key: "timeline", label: "Timeline", icon: <FaHistory size={16} /> },
-  { key: "profile", label: "Profile", icon: <FaUserCircle size={16} /> },
+  { key: "home", label: "Overview", icon: <FaHome size={15} /> },
+  { key: "blog", label: "Blog Posts", icon: <FaPen size={14} /> },
+  { key: "gallery", label: "Gallery", icon: <FaImages size={15} /> },
+  { key: "music", label: "Music", icon: <FaMusic size={14} /> },
+  { key: "bucketlist", label: "Bucket List", icon: <FaList size={14} /> },
+  { key: "projects", label: "Projects", icon: <FaCode size={15} /> },
+  { key: "timeline", label: "Timeline", icon: <FaHistory size={14} /> },
+  { key: "profile", label: "Profile", icon: <FaUserCircle size={15} /> },
 ];
 
 export default function AdminPage() {
@@ -140,7 +142,14 @@ export default function AdminPage() {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [existingTags, setExistingTags] = useState<string[]>([]);
   const [existingGenres, setExistingGenres] = useState<string[]>([]);
-  const [stats, setStats] = useState<Stats>({ blogCount: 0, galleryCount: 0, musicCount: 0, bucketCount: 0, projectCount: 0, timelineCount: 0 });
+  const [stats, setStats] = useState<Stats>({
+    blogCount: 0,
+    galleryCount: 0,
+    musicCount: 0,
+    bucketCount: 0,
+    projectCount: 0,
+    timelineCount: 0,
+  });
   const [formDirty, setFormDirty] = useState(false);
   const { user, loading, logOut } = useAuth();
   const { isReversed, toggleTheme } = useTheme();
@@ -169,14 +178,15 @@ export default function AdminPage() {
     const fetchStats = async () => {
       try {
         const { collection, getDocs } = await import("firebase/firestore");
-        const [blogSnap, gallerySnap, musicSnap, bucketSnap, projectSnap, timelineSnap] = await Promise.all([
-          getDocs(collection(db, "blog")),
-          getDocs(collection(db, "gallery")),
-          getDocs(collection(db, "music")),
-          getDocs(collection(db, "bucketlist")),
-          getDocs(collection(db, "projects")),
-          getDocs(collection(db, "timeline")),
-        ]);
+        const [blogSnap, gallerySnap, musicSnap, bucketSnap, projectSnap, timelineSnap] =
+          await Promise.all([
+            getDocs(collection(db, "blog")),
+            getDocs(collection(db, "gallery")),
+            getDocs(collection(db, "music")),
+            getDocs(collection(db, "bucketlist")),
+            getDocs(collection(db, "projects")),
+            getDocs(collection(db, "timeline")),
+          ]);
         setStats({
           blogCount: blogSnap.size,
           galleryCount: gallerySnap.size,
@@ -206,7 +216,9 @@ export default function AdminPage() {
           }
         });
         setExistingTags(Array.from(tagsSet));
-      } catch (e) { console.error(e); }
+      } catch (e) {
+        console.error(e);
+      }
     };
     fetchTags();
   }, [activeTab]);
@@ -225,7 +237,9 @@ export default function AdminPage() {
           }
         });
         setExistingGenres(Array.from(genresSet));
-      } catch (e) { console.error(e); }
+      } catch (e) {
+        console.error(e);
+      }
     };
     fetchGenres();
   }, [activeTab]);
@@ -241,28 +255,47 @@ export default function AdminPage() {
 
   const handleBlogEdit = (blog: any) => {
     setEditingBlog({
-      docId: blog.docId, title: blog.title, description: blog.description || "",
-      content: blog.content || "", image: blog.image || "", category: blog.category || [],
-      datetime: blog.datetime, status: blog.status || "draft", readingTime: blog.readingTime || "",
-      titleVi: blog.titleVi || "", descriptionVi: blog.descriptionVi || "",
-      contentVi: blog.contentVi || "", readingTimeVi: blog.readingTimeVi || "",
+      docId: blog.docId,
+      title: blog.title,
+      description: blog.description || "",
+      content: blog.content || "",
+      image: blog.image || "",
+      category: blog.category || [],
+      datetime: blog.datetime,
+      status: blog.status || "draft",
+      readingTime: blog.readingTime || "",
+      titleVi: blog.titleVi || "",
+      descriptionVi: blog.descriptionVi || "",
+      contentVi: blog.contentVi || "",
+      readingTimeVi: blog.readingTimeVi || "",
     });
     setCurrentView("form");
   };
 
   const handleGalleryEdit = (item: any) => {
     setEditingGallery({
-      id: item.id, title: item.title, description: item.description || "",
-      imageUrl: item.imageUrl, date: item.date, location: item.location || "",
-      category: item.category || "Travel", tags: item.tags || [], featured: item.featured || false,
+      id: item.id,
+      title: item.title,
+      description: item.description || "",
+      imageUrl: item.imageUrl,
+      date: item.date,
+      location: item.location || "",
+      category: item.category || "Travel",
+      tags: item.tags || [],
+      featured: item.featured || false,
     });
     setCurrentView("form");
   };
 
   const handleMusicEdit = (item: any) => {
     setEditingMusic({
-      id: item.id, title: item.title, artist: item.artist, album: item.album || "",
-      coverImage: item.coverImage, year: item.year, genre: item.genre || [],
+      id: item.id,
+      title: item.title,
+      artist: item.artist,
+      album: item.album || "",
+      coverImage: item.coverImage,
+      year: item.year,
+      genre: item.genre || [],
       spotifyLink: item.spotifyLink || "",
     });
     setCurrentView("form");
@@ -270,21 +303,32 @@ export default function AdminPage() {
 
   const handleBucketEdit = (item: any) => {
     setEditingBucketItem({
-      id: item.id, title: item.title, category: item.category,
-      order: item.order, completed: item.completed,
+      id: item.id,
+      title: item.title,
+      category: item.category,
+      order: item.order,
+      completed: item.completed,
     });
     setCurrentView("form");
   };
 
   const handleProjectEdit = (item: any) => {
     setEditingProject({
-      docId: item.docId, title: item.title, description: item.description,
-      techStack: item.techStack, imageUrl: item.imageUrl, githubUrl: item.githubUrl,
-      liveUrl: item.liveUrl, order: item.order, featured: item.featured,
-      contributed: !!item.contributed, myRole: item.myRole || "",
+      docId: item.docId,
+      title: item.title,
+      description: item.description,
+      techStack: item.techStack,
+      imageUrl: item.imageUrl,
+      githubUrl: item.githubUrl,
+      liveUrl: item.liveUrl,
+      order: item.order,
+      featured: item.featured,
+      contributed: !!item.contributed,
+      myRole: item.myRole || "",
       contributions: (item.contributions ?? []).join("\n"),
       features: (item.features ?? []).join("\n"),
-      stars: item.stars ?? "", installations: item.installations ?? "",
+      stars: item.stars ?? "",
+      installations: item.installations ?? "",
     });
     setCurrentView("form");
   };
@@ -335,7 +379,6 @@ export default function AdminPage() {
 
   const handleTabChange = async (tab: Tab) => {
     if (activeTab === tab) {
-      // Clicking the current section while editing acts as "back to list"
       if (currentView !== "form") return;
       if (!(await confirmDiscard())) return;
       discardEditing();
@@ -348,42 +391,64 @@ export default function AdminPage() {
 
   const formHeaderInfo =
     activeTab === "blog"
-      ? { title: editingBlog?.docId ? "Edit Blog Post" : "Create New Post", description: editingBlog?.docId ? "Update your existing blog post" : "Share your thoughts with the world" }
+      ? {
+          title: editingBlog?.docId ? "Edit blog post" : "Create new post",
+          description: editingBlog?.docId
+            ? "Update your existing article"
+            : "Write and publish a new article",
+        }
       : activeTab === "gallery"
-      ? { title: editingGallery?.id ? "Edit Memory" : "Add New Memory", description: editingGallery?.id ? "Update your memory" : "Add a new moment to your gallery" }
-      : activeTab === "music"
-      ? { title: editingMusic?.id ? "Edit Track" : "Add New Track", description: editingMusic?.id ? "Update this track" : "Add a new track to your collection" }
-      : activeTab === "projects"
-      ? { title: editingProject?.docId ? "Edit Project" : "Add New Project", description: editingProject?.docId ? "Update this project" : "Add a new project to your showcase" }
-      : { title: editingBucketItem?.id ? "Edit Item" : "Add Bucket List Item", description: editingBucketItem?.id ? "Update this goal" : "Add a new goal to your list" };
+        ? {
+            title: editingGallery?.id ? "Edit memory" : "Add new memory",
+            description: editingGallery?.id
+              ? "Update photo details"
+              : "Add a new moment to your gallery",
+          }
+        : activeTab === "music"
+          ? {
+              title: editingMusic?.id ? "Edit track" : "Add new track",
+              description: editingMusic?.id
+                ? "Update track metadata"
+                : "Add a track to your collection",
+            }
+          : activeTab === "projects"
+            ? {
+                title: editingProject?.docId ? "Edit project" : "Add new project",
+                description: editingProject?.docId
+                  ? "Update project details"
+                  : "Add a project to your showcase",
+              }
+            : {
+                title: editingBucketItem?.id ? "Edit goal" : "Add bucket list item",
+                description: editingBucketItem?.id
+                  ? "Update this goal"
+                  : "Add a new goal to your list",
+              };
 
   const listHeaderInfo =
     activeTab === "blog"
-      ? { title: "Your Blog Posts", description: "Manage and edit your blog posts" }
+      ? { title: "Blog posts", description: "Write, edit, and organize your articles" }
       : activeTab === "gallery"
-      ? { title: "Your Memories", description: "Manage your photo gallery" }
-      : activeTab === "music"
-      ? { title: "Your Music", description: "Manage your music collection" }
-      : activeTab === "projects"
-      ? { title: "Your Projects", description: "Manage your project showcase" }
-      : { title: "Your Bucket List", description: "Manage your goals and dreams" };
+        ? { title: "Memories", description: "Curate photos in your gallery" }
+        : activeTab === "music"
+          ? { title: "Music", description: "Manage your favorite tracks" }
+          : activeTab === "projects"
+            ? { title: "Projects", description: "Maintain your project showcase" }
+            : { title: "Bucket list", description: "Track your goals and milestones" };
 
-  const contentTab = activeTab as "blog" | "gallery" | "music" | "bucketlist";
-
-  // Stats cards
   const statCards = [
-    { label: "Blog Posts", count: stats.blogCount, tab: "blog" as Tab, icon: <FaPen size={18} /> },
-    { label: "Gallery Items", count: stats.galleryCount, tab: "gallery" as Tab, icon: <FaImages size={18} /> },
-    { label: "Music Tracks", count: stats.musicCount, tab: "music" as Tab, icon: <FaMusic size={18} /> },
-    { label: "Bucket List", count: stats.bucketCount, tab: "bucketlist" as Tab, icon: <FaList size={18} /> },
-    { label: "Projects", count: stats.projectCount, tab: "projects" as Tab, icon: <FaCode size={18} /> },
+    { label: "Blog posts", count: stats.blogCount, tab: "blog" as Tab, icon: <FaPen size={16} /> },
+    { label: "Gallery items", count: stats.galleryCount, tab: "gallery" as Tab, icon: <FaImages size={16} /> },
+    { label: "Music tracks", count: stats.musicCount, tab: "music" as Tab, icon: <FaMusic size={16} /> },
+    { label: "Projects", count: stats.projectCount, tab: "projects" as Tab, icon: <FaCode size={16} /> },
+    { label: "Bucket list", count: stats.bucketCount, tab: "bucketlist" as Tab, icon: <FaList size={16} /> },
+    { label: "Timeline", count: stats.timelineCount, tab: "timeline" as Tab, icon: <FaHistory size={16} /> },
   ];
 
   const renderContent = () => {
-    // Profile avatar
     if (activeTab === "profile") {
       return (
-        <Card>
+        <Card noPadding>
           <CardHeader
             title="Your avatar"
             description="The photo shown at the top of your homepage"
@@ -395,13 +460,12 @@ export default function AdminPage() {
       );
     }
 
-    // Timeline milestones
     if (activeTab === "timeline") {
       return (
-        <Card>
+        <Card noPadding>
           <CardHeader
             title="Timeline"
-            description="Milestones shown in the My journey section of your homepage"
+            description="Milestones shown in the My journey section"
           />
           <div className="p-6 sm:p-8">
             <TimelineManager />
@@ -410,55 +474,106 @@ export default function AdminPage() {
       );
     }
 
-    // Dashboard home
     if (activeTab === "home") {
       return (
-        <div className="space-y-8">
+        <div className="space-y-10">
           <div>
-            <h2 className="secondary-color-text font-heading text-2xl font-bold mb-1">Dashboard</h2>
-            <p className="secondary-color-text opacity-60 text-sm">Welcome back. Here&apos;s an overview of your content.</p>
+            <h2 className="secondary-color-text font-heading text-2xl sm:text-3xl font-bold tracking-tight">
+              Studio <span className="mg-brush">overview</span>
+            </h2>
+            <p className="secondary-color-text opacity-65 text-sm mt-2">
+              Jump into any section or start something new.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {statCards.map((card) => (
               <button
                 key={card.label}
+                type="button"
                 onClick={() => handleTabChange(card.tab)}
-                className="group relative overflow-hidden rounded-2xl border border-[rgb(var(--primary-text-rgb)_/_0.08)] bg-white/[0.03] hover:bg-white/[0.06] hover:border-[rgb(var(--primary-text-rgb)_/_0.25)] transition-all duration-200 text-left p-6"
+                className="mg-panel group text-left p-5 flex flex-col justify-between min-h-[128px]"
               >
-                <div className="flex items-center justify-between mb-6">
-                  <span className="w-10 h-10 rounded-xl bg-white/[0.06] flex items-center justify-center secondary-color-text opacity-60 group-hover:opacity-100 transition-opacity">
+                <div className="flex items-center justify-between w-full">
+                  <span className="w-9 h-9 rounded-[4px] border-2 border-[rgb(var(--primary-text-rgb)_/_0.65)] bg-[rgb(var(--primary-text-rgb)_/_0.05)] flex items-center justify-center secondary-color-text">
                     {card.icon}
                   </span>
                   <FaArrowRight
-                    size={14}
-                    className="secondary-color-text opacity-0 -translate-x-1 group-hover:opacity-50 group-hover:translate-x-0 transition-all duration-200"
+                    size={13}
+                    className="secondary-color-text opacity-40 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150"
                   />
                 </div>
-                <p className="secondary-color-text font-heading text-3xl font-bold mb-1">{card.count}</p>
-                <p className="secondary-color-text opacity-60 text-sm">{card.label}</p>
+                <div className="mt-5 flex items-baseline justify-between gap-2">
+                  <p className="secondary-color-text font-heading text-sm font-semibold opacity-80">
+                    {card.label}
+                  </p>
+                  <p className="secondary-color-text font-mono text-2xl font-bold tabular-nums">
+                    {card.count}
+                  </p>
+                </div>
               </button>
             ))}
           </div>
 
-          {/* Quick actions */}
           <div>
-            <h3 className="secondary-color-text font-heading font-semibold mb-4">Quick Actions</h3>
+            <h3 className="mg-section secondary-color-text font-heading text-base font-bold mb-4">
+              <span>Quick actions</span>
+            </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              <Button variant="secondary" fullWidth onClick={() => { setActiveTab("blog"); handleNewPost(); }} icon={<FaPlus size={14} />}>
-                New Blog Post
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => {
+                  setActiveTab("blog");
+                  handleNewPost();
+                }}
+                icon={<FaPlus size={12} />}
+              >
+                New post
               </Button>
-              <Button variant="secondary" fullWidth onClick={() => { setActiveTab("gallery"); handleNewPost(); }} icon={<FaPlus size={14} />}>
-                New Gallery Item
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => {
+                  setActiveTab("gallery");
+                  handleNewPost();
+                }}
+                icon={<FaPlus size={12} />}
+              >
+                New memory
               </Button>
-              <Button variant="secondary" fullWidth onClick={() => { setActiveTab("music"); handleNewPost(); }} icon={<FaPlus size={14} />}>
-                New Music Track
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => {
+                  setActiveTab("music");
+                  handleNewPost();
+                }}
+                icon={<FaPlus size={12} />}
+              >
+                New track
               </Button>
-              <Button variant="secondary" fullWidth onClick={() => { setActiveTab("bucketlist"); handleNewPost(); }} icon={<FaPlus size={14} />}>
-                New Bucket List Item
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => {
+                  setActiveTab("projects");
+                  handleNewPost();
+                }}
+                icon={<FaPlus size={12} />}
+              >
+                New project
               </Button>
-              <Button variant="secondary" fullWidth onClick={() => { setActiveTab("projects"); handleNewPost(); }} icon={<FaPlus size={14} />}>
-                New Project
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => {
+                  setActiveTab("bucketlist");
+                  handleNewPost();
+                }}
+                icon={<FaPlus size={12} />}
+              >
+                New goal
               </Button>
             </div>
           </div>
@@ -466,27 +581,55 @@ export default function AdminPage() {
       );
     }
 
-    // Form view
     if (currentView === "form") {
       return (
         <div>
-          <button onClick={handleCancelEdit} className="flex items-center gap-2 secondary-color-text opacity-60 hover:opacity-100 text-sm mb-6 transition-opacity">
-            <FaArrowLeft size={12} />
-            Back to list
+          <button
+            type="button"
+            onClick={handleCancelEdit}
+            className="mg-nav-btn !h-9 px-3 text-xs mb-6"
+          >
+            <FaArrowLeft size={11} />
+            <span>Back to list</span>
           </button>
           <Card noPadding>
-            <CardHeader title={formHeaderInfo.title} description={formHeaderInfo.description} />
-            <div className="p-4 sm:p-6">
+            <CardHeader
+              title={formHeaderInfo.title}
+              description={formHeaderInfo.description}
+            />
+            <div className="p-5 sm:p-8">
               {activeTab === "blog" ? (
-                <BlogForm initialData={editingBlog || undefined} onSuccess={handleSuccess} onDirtyChange={setFormDirty} />
+                <BlogForm
+                  initialData={editingBlog || undefined}
+                  onSuccess={handleSuccess}
+                  onDirtyChange={setFormDirty}
+                />
               ) : activeTab === "gallery" ? (
-                <GalleryForm initialData={editingGallery || undefined} onSuccess={handleSuccess} existingTags={existingTags} onDirtyChange={setFormDirty} />
+                <GalleryForm
+                  initialData={editingGallery || undefined}
+                  onSuccess={handleSuccess}
+                  existingTags={existingTags}
+                  onDirtyChange={setFormDirty}
+                />
               ) : activeTab === "music" ? (
-                <MusicForm initialData={editingMusic || undefined} onSuccess={handleSuccess} existingGenres={existingGenres} onDirtyChange={setFormDirty} />
+                <MusicForm
+                  initialData={editingMusic || undefined}
+                  onSuccess={handleSuccess}
+                  existingGenres={existingGenres}
+                  onDirtyChange={setFormDirty}
+                />
               ) : activeTab === "projects" ? (
-                <ProjectForm initialData={editingProject || undefined} onSuccess={handleSuccess} onDirtyChange={setFormDirty} />
+                <ProjectForm
+                  initialData={editingProject || undefined}
+                  onSuccess={handleSuccess}
+                  onDirtyChange={setFormDirty}
+                />
               ) : (
-                <BucketListForm initialData={editingBucketItem || undefined} onSuccess={handleSuccess} onDirtyChange={setFormDirty} />
+                <BucketListForm
+                  initialData={editingBucketItem || undefined}
+                  onSuccess={handleSuccess}
+                  onDirtyChange={setFormDirty}
+                />
               )}
             </div>
           </Card>
@@ -494,20 +637,23 @@ export default function AdminPage() {
       );
     }
 
-    // List view
     return (
       <div>
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
-            <h2 className="secondary-color-text font-heading text-2xl font-bold">{listHeaderInfo.title}</h2>
-            <p className="secondary-color-text opacity-60 text-sm mt-1">{listHeaderInfo.description}</p>
+            <h2 className="secondary-color-text font-heading text-2xl sm:text-3xl font-bold tracking-tight">
+              <span className="mg-brush">{listHeaderInfo.title}</span>
+            </h2>
+            <p className="secondary-color-text opacity-65 text-sm mt-2">
+              {listHeaderInfo.description}
+            </p>
           </div>
-          <Button onClick={handleNewPost} icon={<FaPlus size={14} />}>
-            Create New
+          <Button onClick={handleNewPost} icon={<FaPlus size={12} />}>
+            Create new
           </Button>
         </div>
-        <Card>
-          <div className="p-6 sm:p-8">
+        <Card noPadding>
+          <div className="p-5 sm:p-8">
             {activeTab === "blog" ? (
               <BlogList onEdit={handleBlogEdit} refreshTrigger={refreshTrigger} />
             ) : activeTab === "gallery" ? (
@@ -528,50 +674,71 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex flex-col w-64 shrink-0 border-r border-[rgb(var(--primary-text-rgb)_/_0.08)] bg-[rgba(0,0,0,0.15)] sticky top-0 h-screen z-30">
-        {/* Logo */}
-        <div className="p-6 border-b border-[rgb(var(--primary-text-rgb)_/_0.08)]">
+      <aside className="hidden lg:flex flex-col w-64 shrink-0 border-r-2 border-[rgb(var(--primary-text-rgb)_/_0.22)] primary-color-bg sticky top-0 h-screen z-30">
+        {/* Brand */}
+        <div className="p-5 border-b-2 border-dashed border-[rgb(var(--primary-text-rgb)_/_0.2)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/[0.06] flex items-center justify-center">
-              <span className="secondary-color-text font-bold text-lg">W</span>
+            <div className="w-9 h-9 rounded-[4px] secondary-color-bg primary-color-text border-2 border-[var(--color-primary-text)] shadow-[2px_2px_0_rgb(var(--primary-text-rgb)_/_0.35)] flex items-center justify-center font-heading font-bold text-base">
+              W
             </div>
             <div>
-              <h1 className="font-heading font-bold secondary-color-text text-sm">Admin Panel</h1>
-              <p className="text-xs secondary-color-text opacity-40">Dashboard</p>
+              <h1 className="font-heading font-bold secondary-color-text text-sm leading-tight">
+                worty studio
+              </h1>
+              <p className="text-[11px] font-mono secondary-color-text opacity-50">
+                admin
+              </p>
             </div>
           </div>
+
+          <Link
+            href="/"
+            title="View public site"
+            aria-label="View public site"
+            className="mg-icon-btn !w-8 !h-8"
+          >
+            <FaExternalLinkAlt size={11} />
+          </Link>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 p-4 space-y-1">
+        <nav className="flex-1 p-3.5 space-y-1.5 overflow-y-auto" aria-label="Admin sections">
           {NAV_ITEMS.map((item) => {
+            const active = activeTab === item.key;
             const count =
-              item.key === "blog" ? stats.blogCount
-              : item.key === "gallery" ? stats.galleryCount
-              : item.key === "music" ? stats.musicCount
-              : item.key === "bucketlist" ? stats.bucketCount
-              : item.key === "projects" ? stats.projectCount
-              : item.key === "timeline" ? stats.timelineCount
-              : undefined;
+              item.key === "blog"
+                ? stats.blogCount
+                : item.key === "gallery"
+                  ? stats.galleryCount
+                  : item.key === "music"
+                    ? stats.musicCount
+                    : item.key === "bucketlist"
+                      ? stats.bucketCount
+                      : item.key === "projects"
+                        ? stats.projectCount
+                        : item.key === "timeline"
+                          ? stats.timelineCount
+                          : undefined;
             return (
               <button
                 key={item.key}
+                type="button"
                 onClick={() => handleTabChange(item.key)}
-                className={`
-                  relative w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-150
-                  ${activeTab === item.key
-                    ? "bg-white/[0.08] secondary-color-text shadow-sm"
-                    : "secondary-color-text opacity-60 hover:opacity-90 hover:bg-white/[0.04]"
-                  }
-                `}
+                aria-current={active ? "page" : undefined}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[4px] font-heading text-sm font-semibold transition-all duration-150 border-2 ${
+                  active
+                    ? "secondary-color-bg primary-color-text border-[var(--color-primary-text)] shadow-[3px_3px_0_rgb(var(--primary-text-rgb)_/_0.35)]"
+                    : "border-transparent secondary-color-text opacity-70 hover:opacity-100 hover:border-[rgb(var(--primary-text-rgb)_/_0.35)] hover:bg-[rgb(var(--primary-text-rgb)_/_0.05)]"
+                }`}
               >
-                {activeTab === item.key && (
-                  <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-full bg-[rgb(var(--primary-text-rgb))]" />
-                )}
                 {item.icon}
-                {item.label}
+                <span>{item.label}</span>
                 {count !== undefined && (
-                  <span className={`ml-auto text-xs ${activeTab === item.key ? "opacity-50" : "opacity-40"}`}>
+                  <span
+                    className={`ml-auto font-mono text-[11px] tabular-nums ${
+                      active ? "opacity-80" : "opacity-50"
+                    }`}
+                  >
                     {count}
                   </span>
                 )}
@@ -580,74 +747,94 @@ export default function AdminPage() {
           })}
         </nav>
 
-        {/* User info + theme + logout */}
-        <div className="p-4 border-t border-[rgb(var(--primary-text-rgb)_/_0.08)]">
-          <div className="flex items-center gap-2.5 px-3 py-2 mb-2">
-            <FaUserCircle className="secondary-color-text opacity-40" size={18} />
-            <span className="secondary-color-text text-xs truncate">{user.email}</span>
+        {/* Account + Theme + Logout */}
+        <div className="p-4 border-t-2 border-dashed border-[rgb(var(--primary-text-rgb)_/_0.2)] space-y-3">
+          <div className="flex items-center gap-2 px-1">
+            <FaUserCircle className="secondary-color-text opacity-55 shrink-0" size={16} />
+            <span className="secondary-color-text text-xs font-mono truncate opacity-75">
+              {user.email}
+            </span>
           </div>
           <div className="flex gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              fullWidth
+            <button
+              type="button"
               onClick={toggleTheme}
-              icon={isReversed ? <FaMoon size={12} /> : <FaSun size={12} />}
+              className="mg-nav-btn !h-9 flex-1 text-xs"
             >
-              Theme
-            </Button>
-            <Button variant="ghost" size="sm" fullWidth onClick={handleLogout} icon={<FaSignOutAlt size={12} />}>
-              Logout
-            </Button>
+              {isReversed ? <FaMoon size={12} /> : <FaSun size={12} />}
+              <span>Theme</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="mg-nav-btn !h-9 flex-1 text-xs"
+            >
+              <FaSignOutAlt size={12} />
+              <span>Logout</span>
+            </button>
           </div>
         </div>
       </aside>
 
       {/* Mobile header */}
-      <div className="lg:hidden fixed inset-x-0 top-0 z-40 border-b border-[rgb(var(--primary-text-rgb)_/_0.08)] backdrop-blur-xl bg-[rgb(var(--primary-bg-rgb)_/_0.9)]">
-        <div className="flex items-center justify-between px-4 h-16">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-white/[0.06] flex items-center justify-center">
-              <span className="secondary-color-text font-bold">W</span>
+      <div className="lg:hidden fixed inset-x-0 top-0 z-40 border-b-2 border-[rgb(var(--primary-text-rgb)_/_0.25)] primary-color-bg">
+        <div className="flex items-center justify-between px-4 h-14">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-[4px] secondary-color-bg primary-color-text border-2 border-[var(--color-primary-text)] flex items-center justify-center font-heading font-bold text-sm">
+              W
             </div>
-            <h1 className="font-heading font-bold secondary-color-text text-sm">Admin</h1>
+            <h1 className="font-heading font-bold secondary-color-text text-sm">
+              worty studio
+            </h1>
           </div>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              aria-label="View public site"
+              className="mg-nav-btn !h-8 w-8 px-0"
+            >
+              <FaExternalLinkAlt size={11} />
+            </Link>
+            <button
+              type="button"
               onClick={toggleTheme}
-              icon={isReversed ? <FaMoon size={12} /> : <FaSun size={12} />}
               aria-label="Toggle theme"
-            />
-            <Button variant="ghost" size="sm" onClick={handleLogout} icon={<FaSignOutAlt size={12} />} aria-label="Logout" />
+              className="mg-nav-btn !h-8 w-8 px-0"
+            >
+              {isReversed ? <FaMoon size={12} /> : <FaSun size={12} />}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Logout"
+              className="mg-nav-btn !h-8 w-8 px-0"
+            >
+              <FaSignOutAlt size={12} />
+            </button>
           </div>
         </div>
 
         {/* Mobile tabs */}
-        <div className="flex gap-1 px-4 pb-3 overflow-x-auto">
+        <div className="flex gap-1.5 px-4 pb-3 overflow-x-auto">
           {NAV_ITEMS.map((item) => (
             <button
               key={item.key}
+              type="button"
               onClick={() => handleTabChange(item.key)}
-              className={`
-                flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-all
-                ${activeTab === item.key
-                  ? "bg-white/[0.08] secondary-color-text"
-                  : "secondary-color-text opacity-50 hover:opacity-80"
-                }
-              `}
+              className={`mg-chip whitespace-nowrap !text-xs !py-1 !px-3 ${
+                activeTab === item.key ? "is-on" : ""
+              }`}
             >
               {item.icon}
-              {item.label}
+              <span>{item.label}</span>
             </button>
           ))}
         </div>
       </div>
 
       {/* Main content */}
-      <main className="flex-1 pt-40 lg:pt-8 overflow-auto">
-        <div className="px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 pt-32 lg:pt-4 overflow-auto">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8">
           {renderContent()}
         </div>
       </main>

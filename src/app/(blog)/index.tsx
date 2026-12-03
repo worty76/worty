@@ -9,6 +9,7 @@ import { usePagination } from "@/hooks/usePagination";
 import { Pagination } from "@/components/ui/Pagination";
 import { TRANSLATIONS_ENABLED } from "@/lib/flags";
 import { annotate } from "rough-notation";
+import { getThemeInkColor } from "@/components/ui/RoughMark";
 
 interface BlogPost {
   docId: string;
@@ -76,25 +77,33 @@ const BlogCard = memo(({ post, lang }: { post: BlogPost; lang: Lang }) => {
   const displayTitle = (lang === "vi" && titleVi) ? titleVi : title;
 
   const isPublished = status === "published";
-  const titleRef = useRef<HTMLParagraphElement>(null);
+  const titleRef = useRef<HTMLSpanElement>(null);
   const annotationRef = useRef<ReturnType<typeof annotate> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (annotationRef.current) {
+        annotationRef.current.remove();
+        annotationRef.current = null;
+      }
+    };
+  }, []);
 
   const handleMouseEnter = () => {
     if (!titleRef.current) return;
+    if (annotationRef.current) {
+      annotationRef.current.remove();
+      annotationRef.current = null;
+    }
 
-    // Use a computed color that matches the current theme
-    const testElement = document.createElement("div");
-    testElement.className = "secondary-color-text";
-    document.body.appendChild(testElement);
-    const color = getComputedStyle(testElement).color;
-    document.body.removeChild(testElement);
-
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     annotationRef.current = annotate(titleRef.current, {
       type: "underline",
-      color: color,
+      color: getThemeInkColor(0.9),
       padding: 2,
       strokeWidth: 2,
-      animationDuration: 800,
+      animationDuration: reduced ? 0 : 480,
+      animate: !reduced,
     });
 
     annotationRef.current.show();
@@ -107,34 +116,36 @@ const BlogCard = memo(({ post, lang }: { post: BlogPost; lang: Lang }) => {
     }
   };
 
+  const metaRow = (
+    <div className="flex items-center gap-2.5 text-xs font-mono secondary-color-text opacity-55">
+      <time dateTime={datetime}>{formatDistance(datetime)}</time>
+      {readingTime && (
+        <>
+          <span aria-hidden="true" className="opacity-45">/</span>
+          <span>{readingTime} read</span>
+        </>
+      )}
+    </div>
+  );
+
   return isPublished ? (
     <Link
       href={`/${docId}`}
-      className="flex flex-col gap-2 group transition-transform duration-300 transform-gpu"
+      className="flex flex-col gap-1.5 py-4 first:pt-2 group"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
-      <h2 className="article-title text-xl font-heading font-semibold leading-5 secondary-color-text transition-colors duration-1000">
-        <span ref={titleRef} className="inline-block">
+      <h3 className="article-title text-lg sm:text-xl font-heading font-semibold leading-snug secondary-color-text">
+        <span ref={titleRef} className="inline">
           {displayTitle}
         </span>
-      </h2>
-      <div className="flex items-center gap-2 text-sm secondary-color-text opacity-60 transition-colors duration-1000">
-        <time dateTime={datetime}>{formatDistance(datetime)}</time>
-        {readingTime && (
-          <>
-            <span>·</span>
-            <span>{readingTime} read</span>
-          </>
-        )}
-      </div>
+      </h3>
+      {metaRow}
     </Link>
   ) : (
-    <div
-      className="flex flex-col gap-2 cursor-not-allowed opacity-70"
-    >
-      <h2 className="article-title text-xl font-heading font-semibold leading-5 secondary-color-text transition-colors duration-1000">
-        <span ref={titleRef} className="inline-block">
+    <div className="flex flex-col gap-1.5 py-4 first:pt-2 cursor-not-allowed opacity-70">
+      <h3 className="article-title text-lg sm:text-xl font-heading font-semibold leading-snug secondary-color-text">
+        <span ref={titleRef} className="inline">
           {displayTitle}
         </span>
         {status && (
@@ -142,16 +153,8 @@ const BlogCard = memo(({ post, lang }: { post: BlogPost; lang: Lang }) => {
             <StatusBadge status={status} size="sm" />
           </span>
         )}
-      </h2>
-      <div className="flex items-center gap-2 text-sm secondary-color-text opacity-60 transition-colors duration-1000">
-        <time dateTime={datetime}>{formatDistance(datetime)}</time>
-        {readingTime && (
-          <>
-            <span>·</span>
-            <span>{readingTime} read</span>
-          </>
-        )}
-      </div>
+      </h3>
+      {metaRow}
     </div>
   );
 });
@@ -253,7 +256,7 @@ export default function Blog() {
           </div>
         </div>
       )}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col divide-y divide-dashed divide-[rgb(var(--primary-text-rgb)_/_0.14)]">
         {visiblePosts.map((post) => (
           <BlogCard key={post.docId} post={post} lang={lang} />
         ))}

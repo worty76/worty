@@ -14,14 +14,15 @@ type SelectProps = BaseInputProps & SelectHTMLAttributes<HTMLSelectElement> & {
   options: Array<{ value: string; label: string }>;
 };
 
-const baseClassName = "px-4 py-3 border secondary-color-border rounded-lg bg-white/5 secondary-color-text placeholder:text-secondary-color/40 focus:outline-none focus:ring-2 focus:ring-[rgb(var(--primary-text-rgb)_/_0.35)] focus:border-[rgb(var(--primary-text-rgb)_/_0.4)] transition-all duration-200";
+const baseClassName =
+  "px-3.5 py-2.5 border-2 border-[rgb(var(--primary-text-rgb)_/_0.35)] rounded-[4px] bg-[rgb(var(--primary-text-rgb)_/_0.04)] secondary-color-text placeholder:text-secondary-color/40 focus:outline-none focus:border-[rgb(var(--primary-text-rgb)_/_0.9)] focus:bg-[rgb(var(--primary-text-rgb)_/_0.07)] focus:shadow-[3px_3px_0_rgb(var(--primary-text-rgb)_/_0.25)] transition-all duration-150";
 const widthClassName = "w-full";
 
 export function FormInput({ label, error, fullWidth = true, className = "", ...props }: InputProps) {
   return (
     <div className={fullWidth ? "w-full" : ""}>
       {label && (
-        <label className="block text-sm font-semibold secondary-color-text mb-3">
+        <label className="block text-sm font-heading font-semibold secondary-color-text mb-2">
           {label}
         </label>
       )}
@@ -30,7 +31,7 @@ export function FormInput({ label, error, fullWidth = true, className = "", ...p
         {...props}
       />
       {error && (
-        <p className="text-red-400 text-sm mt-1">{error}</p>
+        <p className="text-red-500 text-xs font-medium mt-1.5">{error}</p>
       )}
     </div>
   );
@@ -40,7 +41,7 @@ export function FormTextarea({ label, error, fullWidth = true, className = "", r
   return (
     <div className={fullWidth ? "w-full" : ""}>
       {label && (
-        <label className="block text-sm font-semibold secondary-color-text mb-3">
+        <label className="block text-sm font-heading font-semibold secondary-color-text mb-2">
           {label}
         </label>
       )}
@@ -50,7 +51,7 @@ export function FormTextarea({ label, error, fullWidth = true, className = "", r
         {...props}
       />
       {error && (
-        <p className="text-red-400 text-sm mt-1">{error}</p>
+        <p className="text-red-500 text-xs font-medium mt-1.5">{error}</p>
       )}
     </div>
   );
@@ -60,7 +61,7 @@ export function FormSelect({ label, error, fullWidth = true, className = "", opt
   return (
     <div className={fullWidth ? "w-full" : ""}>
       {label && (
-        <label className="block text-sm font-semibold secondary-color-text mb-3">
+        <label className="block text-sm font-heading font-semibold secondary-color-text mb-2">
           {label}
         </label>
       )}
@@ -69,13 +70,17 @@ export function FormSelect({ label, error, fullWidth = true, className = "", opt
         {...props}
       >
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option
+            key={option.value}
+            value={option.value}
+            className="primary-color-bg secondary-color-text"
+          >
             {option.label}
           </option>
         ))}
       </select>
       {error && (
-        <p className="text-red-400 text-sm mt-1">{error}</p>
+        <p className="text-red-500 text-xs font-medium mt-1.5">{error}</p>
       )}
     </div>
   );
@@ -91,28 +96,36 @@ interface SwitchProps {
 
 export function Switch({ label, description, checked, onChange, disabled = false }: SwitchProps) {
   return (
-    <div className={`flex items-center justify-between p-4 bg-white/5 border secondary-color-border rounded-lg ${disabled ? "opacity-50" : ""}`}>
+    <div
+      className={`flex items-center justify-between p-4 bg-[rgb(var(--primary-text-rgb)_/_0.03)] border-2 border-[rgb(var(--primary-text-rgb)_/_0.3)] rounded-[4px] ${
+        disabled ? "opacity-50" : ""
+      }`}
+    >
       <div>
-        <label className="block text-sm font-semibold secondary-color-text">
+        <label className="block text-sm font-heading font-semibold secondary-color-text">
           {label}
         </label>
         {description && (
-          <p className="text-xs secondary-color-text opacity-60 mt-0.5">
+          <p className="text-xs secondary-color-text opacity-65 mt-0.5">
             {description}
           </p>
         )}
       </div>
       <button
         type="button"
+        role="switch"
+        aria-checked={checked}
         onClick={() => !disabled && onChange(!checked)}
         disabled={disabled}
-        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 ${
-          checked ? "primary-color-bg" : "bg-[rgb(var(--primary-text-rgb)_/_0.2)]"
+        className={`relative inline-flex h-6 w-11 items-center rounded-[3px] border-2 border-[rgb(var(--primary-text-rgb)_/_0.8)] transition-colors duration-150 ${
+          checked ? "secondary-color-bg" : "primary-color-bg"
         } ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
       >
         <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-200 ${
-            checked ? "translate-x-6" : "translate-x-1"
+          className={`inline-block h-3.5 w-3.5 rounded-[2px] transition-transform duration-150 ${
+            checked
+              ? "translate-x-5 primary-color-bg"
+              : "translate-x-0.5 secondary-color-bg"
           }`}
         />
       </button>

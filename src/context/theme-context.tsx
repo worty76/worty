@@ -13,14 +13,20 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 const THEME_TRANSITION_MS = 400;
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [isReversed, setIsReversed] = useState(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("theme-preference");
-      return saved === "reversed";
-    }
-    return false;
-  });
+  const [isReversed, setIsReversed] = useState(false);
   const themeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sync React state with the before-paint script / localStorage after hydration
+  // so SSR and initial client render match without a hydration mismatch.
+  useEffect(() => {
+    const saved = localStorage.getItem("theme-preference") === "reversed";
+    if (saved) {
+      document.documentElement.setAttribute("data-theme", "reversed");
+      setIsReversed(true);
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+  }, []);
 
   const toggleTheme = () => {
     const root = document.documentElement;
@@ -46,16 +52,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
     setIsReversed(newValue);
   };
-
-  // Set initial theme (before-paint script in layout.tsx already handles the
-  // no-flash case; this keeps React state and the DOM attribute in sync)
-  useEffect(() => {
-    if (isReversed) {
-      document.documentElement.setAttribute("data-theme", "reversed");
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-    }
-  }, [isReversed]);
 
   useEffect(() => {
     return () => {
