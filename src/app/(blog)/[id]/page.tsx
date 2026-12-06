@@ -1,15 +1,17 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../../firebase/config";
 import Link from "next/link";
-import ReactMarkdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
-import rehypeRaw from "rehype-raw";
 import { StatusBadge, BlogStatus } from "@/components/ui/StatusBadge";
 import { TRANSLATIONS_ENABLED } from "@/lib/flags";
+import {
+  MarkdownRenderer,
+  extractTocHeadings,
+  type TocHeading,
+} from "@/components/blog/MarkdownRenderer";
 
 interface MyBlog {
   category: Array<string>;
@@ -35,12 +37,85 @@ function getLangPref(): Lang {
   return (localStorage.getItem("blog-lang-preference") as Lang) || "vi";
 }
 
+function ReadingProgressBar() {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const update = () => {
+      const scrollable =
+        document.documentElement.scrollHeight - window.innerHeight;
+      if (scrollable <= 0) {
+        setProgress(0);
+        return;
+      }
+      setProgress(Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100)));
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
+  return (
+    <div
+      aria-hidden="true"
+      className="fixed top-0 left-0 right-0 h-[3px] z-40 pointer-events-none bg-[rgb(var(--primary-text-rgb)_/_0.12)]"
+    >
+      <div
+        className="h-full secondary-color-bg transition-[width] duration-75"
+        style={{ width: `${progress}%` }}
+      />
+    </div>
+  );
+}
+
+function TableOfContents({
+  headings,
+  activeId,
+}: {
+  headings: TocHeading[];
+  activeId: string;
+}) {
+  if (headings.length < 2) return null;
+
+  return (
+    <nav aria-label="Table of contents" className="space-y-1.5">
+      <p className="font-heading text-xs font-bold secondary-color-text opacity-60 mb-2.5">
+        On this page
+      </p>
+      <ul className="space-y-1.5 border-l-2 border-dashed border-[rgb(var(--primary-text-rgb)_/_0.25)] pl-3">
+        {headings.map((h) => {
+          const isActive = activeId === h.id;
+          return (
+            <li key={h.id} className={h.level === 3 ? "pl-3" : ""}>
+              <a
+                href={`#${h.id}`}
+                className={`block text-xs leading-snug transition-opacity ${
+                  isActive
+                    ? "secondary-color-text font-semibold opacity-100"
+                    : "secondary-color-text opacity-55 hover:opacity-95"
+                }`}
+              >
+                {h.text}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 export default function Page({ params }: { params: { id: string } }) {
   const [blog, setBlog] = useState<MyBlog | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [langPref, setLangState] = useState<Lang>("vi");
-  // Translations are disabled via flags — English is always displayed
+  const [activeHeadingId, setActiveHeadingId] = useState<string>("");
+
   const lang: Lang = TRANSLATIONS_ENABLED ? langPref : "en";
 
   useEffect(() => {
@@ -52,12 +127,9 @@ export default function Page({ params }: { params: { id: string } }) {
     localStorage.setItem("blog-lang-preference", l);
   };
 
-  /* eslint-disable @next/next/no-img-element */
-
   useEffect(() => {
     async function fetchBlog() {
       try {
-        // Use document ID directly - more efficient and reliable
         const blogDoc = await getDoc(doc(db, "blog", params.id));
 
         if (!blogDoc.exists()) {
@@ -81,6 +153,32 @@ export default function Page({ params }: { params: { id: string } }) {
 
     fetchBlog();
   }, [params.id]);
+
+  const displayContent = blog
+    ? lang === "vi" && blog.contentVi
+      ? blog.contentVi
+      : blog.content
+    : "";
+
+  const headings = useMemo(() => extractTocHeadings(displayContent), [displayContent]);
+
+  // Highlight whichever heading is currently in view
+  useEffect(() => {
+    if (headings.length < 2) return;
+    const onScroll = () => {
+      let current = headings[0]?.id || "";
+      for (const h of headings) {
+        const el = document.getElementById(h.id);
+        if (el && el.getBoundingClientRect().top <= 130) {
+          current = h.id;
+        }
+      }
+      setActiveHeadingId(current);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [headings]);
 
   if (isLoading)
     return (
@@ -117,390 +215,143 @@ export default function Page({ params }: { params: { id: string } }) {
         <p className="secondary-color-text opacity-70 text-lg">
           This article could not be found.
         </p>
-        <Link
-          href="/"
-          className="mg-btn"
-        >
+        <Link href="/" className="mg-btn">
           Back to all articles
         </Link>
       </main>
     );
   }
 
-  const markdownComponents: Components = {
-    code({ inline, className, children, ...props }: any) {
-      if (!inline) {
-        return (
-          <pre className="mg-code overflow-x-auto primary-color-bg">
-            <code className="block whitespace-pre secondary-color-text text-sm font-mono">
-              {children}
-            </code>
-          </pre>
-        );
-      }
-
-      return (
-        <code
-          className="rounded text-sm secondary-color-text font-mono"
-          {...props}
-        >
-          {children}
-        </code>
-      );
-    },
-    h1({ children, ...props }) {
-      return (
-        <h1
-          className="text-4xl font-bold secondary-color-text mt-8 mb-4 pb-3"
-          {...props}
-        >
-          {children}
-        </h1>
-      );
-    },
-    h2({ children, ...props }) {
-      return (
-        <h2
-          className="text-3xl font-bold secondary-color-text mt-7 mb-4 pb-2"
-          {...props}
-        >
-          {children}
-        </h2>
-      );
-    },
-    h3({ children, ...props }) {
-      return (
-        <h3
-          className="text-2xl font-bold secondary-color-text mt-6 mb-3"
-          {...props}
-        >
-          {children}
-        </h3>
-      );
-    },
-    h4({ children, ...props }) {
-      return (
-        <h4
-          className="text-xl font-semibold secondary-color-text mt-5 mb-2"
-          {...props}
-        >
-          {children}
-        </h4>
-      );
-    },
-    h5({ children, ...props }) {
-      return (
-        <h5
-          className="text-lg font-semibold secondary-color-text mt-4 mb-2"
-          {...props}
-        >
-          {children}
-        </h5>
-      );
-    },
-    h6({ children, ...props }) {
-      return (
-        <h6
-          className="text-base font-semibold secondary-color-text mt-3 mb-2"
-          {...props}
-        >
-          {children}
-        </h6>
-      );
-    },
-    p({ children, ...props }) {
-      return (
-        <p className="secondary-color-text leading-7 my-4" {...props}>
-          {children}
-        </p>
-      );
-    },
-    a({ children, ...props }) {
-      return (
-        <a
-          className="secondary-color-text underline hover:opacity-80 transition-opacity"
-          target="_blank"
-          rel="noopener noreferrer"
-          {...props}
-        >
-          {children}
-        </a>
-      );
-    },
-    ul({ children, ...props }) {
-      return (
-        <ul
-          className="list-disc list-outside secondary-color-text my-4 ml-6 space-y-2"
-          {...props}
-        >
-          {children}
-        </ul>
-      );
-    },
-    ol({ children, ...props }) {
-      return (
-        <ol
-          className="list-decimal list-outside secondary-color-text my-4 ml-6 space-y-2"
-          {...props}
-        >
-          {children}
-        </ol>
-      );
-    },
-    li({ children, ...props }) {
-      return (
-        <li className="secondary-color-text" {...props}>
-          {children}
-        </li>
-      );
-    },
-    blockquote({ children, ...props }) {
-      return (
-        <blockquote
-          className="mg-quote secondary-color-text italic"
-          {...props}
-        >
-          {children}
-        </blockquote>
-      );
-    },
-    table({ children, ...props }) {
-      return (
-        <div className="overflow-x-auto my-6">
-          <table
-            className="min-w-full border-collapse border secondary-color-border"
-            {...props}
-          >
-            {children}
-          </table>
-        </div>
-      );
-    },
-    thead({ children, ...props }) {
-      return (
-        <thead className="bg-black/20" {...props}>
-          {children}
-        </thead>
-      );
-    },
-    tbody({ children, ...props }) {
-      return <tbody {...props}>{children}</tbody>;
-    },
-    tr({ children, ...props }) {
-      return (
-        <tr className="border-b secondary-color-border" {...props}>
-          {children}
-        </tr>
-      );
-    },
-    th({ children, ...props }) {
-      return (
-        <th
-          className="border secondary-color-border px-4 py-3 secondary-color-text font-bold text-left"
-          {...props}
-        >
-          {children}
-        </th>
-      );
-    },
-    td({ children, ...props }) {
-      return (
-        <td
-          className="border secondary-color-border px-4 py-2 secondary-color-text"
-          {...props}
-        >
-          {children}
-        </td>
-      );
-    },
-    img({ src, alt, ...props }: any) {
-      const isCentered =
-        props["data-align"] === "center" ||
-        props.className?.includes("text-center");
-
-      return (
-        <div className={isCentered ? "flex justify-center my-6" : "my-6"}>
-          <img
-            className="mg-img max-w-full h-auto"
-            loading="lazy"
-            alt={alt || "Blog content image"}
-            src={src}
-            {...props}
-          />
-        </div>
-      );
-    },
-    hr({ ...props }) {
-      return (
-        <hr
-          className="my-8 border-t-2 secondary-color-border opacity-30"
-          {...props}
-        />
-      );
-    },
-    strong({ children, ...props }) {
-      return (
-        <strong className="font-bold secondary-color-text" {...props}>
-          {children}
-        </strong>
-      );
-    },
-    em({ children, ...props }) {
-      return (
-        <em className="italic secondary-color-text" {...props}>
-          {children}
-        </em>
-      );
-    },
-    del({ children, ...props }) {
-      return (
-        <del
-          className="line-through secondary-color-text opacity-70"
-          {...props}
-        >
-          {children}
-        </del>
-      );
-    },
-    input({ ...props }: any) {
-      if (props.type === "checkbox") {
-        return (
-          <input
-            type="checkbox"
-            disabled
-            className="mr-2 cursor-default"
-            {...props}
-          />
-        );
-      }
-      return <input {...props} />;
-    },
-  };
-
-  const displayTitle = (lang === "vi" && blog.titleVi) ? blog.titleVi : blog.title;
-  const displayDescription = (lang === "vi" && blog.descriptionVi) ? blog.descriptionVi : blog.description;
-  const displayContent = (lang === "vi" && blog.contentVi) ? blog.contentVi : blog.content;
-  const displayReadingTime = (lang === "vi" && blog.readingTimeVi) ? blog.readingTimeVi : blog.readingTime;
+  const displayTitle = lang === "vi" && blog.titleVi ? blog.titleVi : blog.title;
+  const displayDescription =
+    lang === "vi" && blog.descriptionVi ? blog.descriptionVi : blog.description;
+  const displayReadingTime =
+    lang === "vi" && blog.readingTimeVi ? blog.readingTimeVi : blog.readingTime;
   const hasVi = Boolean(blog.titleVi || blog.descriptionVi || blog.contentVi);
+  const showToc = headings.length >= 2;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <main className="w-[100%] max-w-[1100px] mx-auto">
-        <div className="mb-6">
-          <div className="flex flex-wrap gap-2 mb-4">
-            {blog.category.map((item, index) => (
-              <div
-                key={index}
-                className="mg-caption"
-              >
-                {item}
+    <>
+      <ReadingProgressBar />
+
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        <div
+          className={
+            showToc
+              ? "grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_220px] gap-10 items-start"
+              : "max-w-4xl mx-auto"
+          }
+        >
+          <div className="min-w-0 max-w-4xl w-full mx-auto">
+            <header className="mb-6">
+              <div className="flex flex-wrap gap-2 mb-4">
+                {blog.category.map((item, index) => (
+                  <div key={index} className="mg-caption">
+                    {item}
+                  </div>
+                ))}
               </div>
-            ))}
+
+              <h1 className="text-3xl sm:text-4xl font-heading font-bold leading-tight mb-4 secondary-color-text">
+                {displayTitle}{" "}
+                {blog.status && blog.status !== "published" && (
+                  <StatusBadge status={blog.status} />
+                )}
+              </h1>
+
+              <div className="flex items-center justify-between flex-wrap gap-3">
+                <time className="secondary-color-text opacity-70 text-xs sm:text-sm font-mono">
+                  {new Date(blog.datetime).toLocaleDateString("en-US", {
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                  })}
+                  {blog.readingTime && <span> / {displayReadingTime} read</span>}
+                </time>
+
+                {TRANSLATIONS_ENABLED && hasVi && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setLang("en")}
+                      aria-pressed={lang === "en"}
+                      title="Read in English"
+                      className={`mg-chip !py-0.5 !px-2.5 !text-xs ${lang === "en" ? "is-on" : ""}`}
+                    >
+                      EN
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLang("vi")}
+                      aria-pressed={lang === "vi"}
+                      title="Đọc bằng tiếng Việt"
+                      className={`mg-chip !py-0.5 !px-2.5 !text-xs ${lang === "vi" ? "is-on" : ""}`}
+                    >
+                      VI
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <p className="mt-4">
+                <span className="mg-stamp">100% human-written by Dat</span>
+              </p>
+            </header>
+
+            <div className="my-8 w-full">
+              <div className="aspect-video w-full relative overflow-hidden mg-panel mg-static">
+                <Image
+                  src={blog.image}
+                  fill
+                  priority
+                  quality={95}
+                  className="object-cover"
+                  alt={displayTitle}
+                />
+              </div>
+            </div>
+
+            {/* Mobile / Tablet collapsible TOC */}
+            {showToc && (
+              <details className="xl:hidden mb-8 rounded-[4px] border-2 border-[rgb(var(--primary-text-rgb)_/_0.4)] primary-color-bg p-4">
+                <summary className="cursor-pointer font-heading text-sm font-bold secondary-color-text select-none">
+                  Table of contents ({headings.length})
+                </summary>
+                <div className="mt-3 pt-3 border-t border-dashed border-[rgb(var(--primary-text-rgb)_/_0.2)]">
+                  <TableOfContents headings={headings} activeId={activeHeadingId} />
+                </div>
+              </details>
+            )}
+
+            <article className="max-w-none w-full">
+              <p className="text-lg secondary-color-text italic text-center my-8 opacity-80">
+                {displayDescription}
+              </p>
+              <MarkdownRenderer content={displayContent || ""} />
+            </article>
+
+            <div className="mt-14 mb-8 mx-auto max-w-xl text-center mg-panel mg-static px-6 py-8">
+              <span className="mg-end secondary-color-text">おわり</span>
+              <h3 className="text-xl font-heading font-semibold secondary-color-text mb-3">
+                Did you enjoy this article?
+              </h3>
+              <p className="mb-6 secondary-color-text opacity-80 text-sm sm:text-base">
+                If you found this content helpful, consider supporting my work!
+              </p>
+              <Link href="/support" className="mg-btn mg-btn-ink">
+                Support My Work
+              </Link>
+            </div>
           </div>
 
-          <h1 className="text-4xl font-bold leading-tight mb-4 secondary-color-text duration-1000">
-            {displayTitle}{" "}
-            {blog.status && blog.status !== "published" && (
-              <StatusBadge status={blog.status} />
-            )}
-          </h1>
-
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <time className="secondary-color-text opacity-70 text-sm duration-1000">
-              {new Date(blog.datetime).toLocaleDateString("en-US", {
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
-              {blog.readingTime && <span> · {displayReadingTime} read</span>}
-            </time>
-
-            {TRANSLATIONS_ENABLED && hasVi && (
-              <div className="flex items-center gap-0.5 bg-[rgb(var(--primary-text-rgb)_/_0.06)] rounded-full p-0.5">
-                <button
-                  onClick={() => setLang("en")}
-                  aria-pressed={lang === "en"}
-                  title="Read in English"
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                    lang === "en"
-                      ? "bg-[rgb(var(--primary-text-rgb)_/_0.12)] secondary-color-text"
-                      : "secondary-color-text opacity-40 hover:opacity-70"
-                  }`}
-                >
-                  EN
-                </button>
-                <button
-                  onClick={() => setLang("vi")}
-                  aria-pressed={lang === "vi"}
-                  title="Đọc bằng tiếng Việt"
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                    lang === "vi"
-                      ? "bg-[rgb(var(--primary-text-rgb)_/_0.12)] secondary-color-text"
-                      : "secondary-color-text opacity-40 hover:opacity-70"
-                  }`}
-                >
-                  VI
-                </button>
-              </div>
-            )}
-          </div>
-
-          <p className="mt-4">
-            <span className="mg-stamp">100% human-written by Dat</span>
-          </p>
-        </div>
-      </main>
-
-      <div className="my-8 w-full">
-        <div className="aspect-video w-full relative overflow-hidden mg-panel mg-static max-w-5xl mx-auto">
-          <Image
-            src={blog.image}
-            fill
-            priority
-            quality={95}
-            className="object-cover"
-            alt={displayTitle}
-          />
+          {/* Desktop sticky TOC */}
+          {showToc && (
+            <aside className="hidden xl:block sticky top-24 pt-2">
+              <TableOfContents headings={headings} activeId={activeHeadingId} />
+            </aside>
+          )}
         </div>
       </div>
-
-      <article className="prose prose-lg max-w-none w-full max-w-4xl mx-auto">
-        <p className="text-lg secondary-color-text italic text-center my-8 font-light duration-1000">
-          {displayDescription}
-        </p>
-        <ReactMarkdown
-          className="prose-headings:secondary-color-text prose-p:secondary-color-text prose-p:opacity-90
-                     prose-a:secondary-color-text hover:prose-a:opacity-80
-                     prose-img:rounded-xl prose-img:shadow-lg
-                     prose-p:text-justify prose-p:leading-relaxed
-                     prose-headings:mt-8 prose-headings:mb-4
-                     prose-p:mb-6 prose-ul:my-6 prose-li:my-2
-                     prose-h2:text-2xl prose-h3:text-xl
-                     prose-code:text-sm prose-code:bg-transparent prose-code:border-none prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[rgb(30,26,27)] prose-pre:border-0 prose-pre:rounded-lg
-                     max-w-none"
-          remarkPlugins={[remarkGfm]}
-          rehypePlugins={[rehypeRaw]}
-          components={markdownComponents}
-        >
-          {displayContent || ""}
-        </ReactMarkdown>
-      </article>
-
-      <div className="mt-12 mb-8 mx-auto max-w-xl text-center mg-panel mg-static px-6 py-8">
-        <span className="mg-end secondary-color-text">おわり</span>
-        <h3 className="text-xl font-semibold secondary-color-text mb-4">
-          Did you enjoy this article?
-        </h3>
-        <p className="mb-6 secondary-color-text opacity-80">
-          If you found this content helpful, consider supporting my work!
-        </p>
-        <Link
-          href="/support"
-          className="mg-btn mg-btn-ink"
-        >
-          Support My Work
-        </Link>
-      </div>
-    </div>
+    </>
   );
 }

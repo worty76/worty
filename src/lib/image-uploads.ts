@@ -27,7 +27,7 @@ export function discardPendingImageUpload(marker: string) {
   if (isPendingImageUpload(marker)) pending.delete(marker);
 }
 
-async function uploadToImageKit(file: File): Promise<string> {
+export async function uploadToImageKit(file: File): Promise<string> {
   const publicKey = process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY;
   if (!publicKey) throw new Error("ImageKit is not configured properly");
 

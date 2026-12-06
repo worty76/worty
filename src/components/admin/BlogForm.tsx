@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { ImageUpload } from "./ImageUpload";
 import { Button } from "@/components/ui/Button";
@@ -11,11 +11,12 @@ import toast from "react-hot-toast";
 import { collection, addDoc, updateDoc, doc } from "firebase/firestore";
 import { db } from "@/firebase/config";
 import { invalidateCollectionCache } from "@/lib/firestore-cache";
-import { resolvePendingImageUploads } from "@/lib/image-uploads";
+import { isPendingImageUpload, resolvePendingImageUploads } from "@/lib/image-uploads";
+import { FaCheckCircle, FaHistory, FaTrash } from "react-icons/fa";
 
 interface BlogFormProps {
   initialData?: {
-    docId?: string; // Firestore document ID
+    docId?: string;
     title: string;
     description: string;
     content: string;
@@ -42,19 +43,55 @@ const STATUS_OPTIONS: Array<{ value: BlogStatus; label: string }> = [
 
 type LanguageTab = "en" | "vi";
 
-const defaultValues = {
+interface FormState {
+  title: string;
+  description: string;
+  content: string;
+  image: string;
+  category: string;
+  readingTime: string;
+  status: BlogStatus;
+  titleVi: string;
+  descriptionVi: string;
+  contentVi: string;
+  readingTimeVi: string;
+}
+
+interface AutosavePayload {
+  data: FormState;
+  savedAt: string;
+}
+
+const defaultValues: FormState = {
   title: "",
   description: "",
   content: "",
   image: "",
   category: "",
   readingTime: "",
-  status: "draft" as BlogStatus,
+  status: "draft",
   titleVi: "",
   descriptionVi: "",
   contentVi: "",
   readingTimeVi: "",
 };
+
+function buildInitialForm(initialData?: BlogFormProps["initialData"]): FormState {
+  if (!initialData) return { ...defaultValues };
+  return {
+    title: initialData.title || "",
+    description: initialData.description || "",
+    content: initialData.content || "",
+    image: initialData.image || "",
+    category: initialData.category?.join(", ") || "",
+    readingTime: initialData.readingTime || "",
+    status: initialData.status || "draft",
+    titleVi: initialData.titleVi || "",
+    descriptionVi: initialData.descriptionVi || "",
+    contentVi: initialData.contentVi || "",
+    readingTimeVi: initialData.readingTimeVi || "",
+  };
+}
 
 /** Rough reading time (200 wpm) computed from markdown word count */
 const computeReadingTime = (markdown: string) => {
@@ -67,64 +104,156 @@ const computeReadingTime = (markdown: string) => {
   return `${Math.max(1, Math.round(words / 200))} min`;
 };
 
+function formatTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [langTab, setLangTab] = useState<LanguageTab>("en");
-  // Once the user edits a reading-time field by hand, stop auto-filling it
-  const [readingTimeTouched, setReadingTimeTouched] = useState({ en: false, vi: false });
+  const [readingTimeTouched, setReadingTimeTouched] = useState({
+    en: Boolean(initialData?.readingTime),
+    vi: Boolean(initialData?.readingTimeVi),
+  });
 
-  const formData = initialData
-    ? {
-        ...initialData,
-        category: initialData.category?.join(", ") || "",
-        readingTime: initialData.readingTime || "",
-        status: initialData.status || "draft" as BlogStatus,
-        titleVi: initialData.titleVi || "",
-        descriptionVi: initialData.descriptionVi || "",
-        contentVi: initialData.contentVi || "",
-        readingTimeVi: initialData.readingTimeVi || "",
-      }
-    : defaultValues;
+  const autosaveKey = `worty-blog-autosave-${initialData?.docId || "new"}`;
+  const initialForm = buildInitialForm(initialData);
+  const [form, setForm] = useState<FormState>(initialForm);
+  const pristineRef = useRef<string>(JSON.stringify(initialForm));
+  const formRef = useRef<FormState>(form);
+  formRef.current = form;
 
-  const [form, setForm] = useState(formData);
-  const pristineRef = useRef(JSON.stringify(formData));
+  const [lastAutosavedAt, setLastAutosavedAt] = useState<string | null>(null);
+  const [recoverableDraft, setRecoverableDraft] = useState<AutosavePayload | null>(null);
+  const formElementRef = useRef<HTMLFormElement>(null);
+
   const isDirty = JSON.stringify(form) !== pristineRef.current;
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
+  // Reset form when switching which post is being edited
   useEffect(() => {
-    if (initialData) {
-      const next = {
-        title: initialData.title,
-        description: initialData.description,
-        content: initialData.content,
-        image: initialData.image,
-        category: initialData.category?.join(", ") || "",
-        readingTime: initialData.readingTime || "",
-        status: initialData.status || "draft",
-        titleVi: initialData.titleVi || "",
-        descriptionVi: initialData.descriptionVi || "",
-        contentVi: initialData.contentVi || "",
-        readingTimeVi: initialData.readingTimeVi || "",
-      };
-      setForm(next);
-      pristineRef.current = JSON.stringify(next);
-      setReadingTimeTouched({
-        en: Boolean(initialData.readingTime),
-        vi: Boolean(initialData.readingTimeVi),
-      });
+    const next = buildInitialForm(initialData);
+    setForm(next);
+    pristineRef.current = JSON.stringify(next);
+    setLastAutosavedAt(null);
+    setReadingTimeTouched({
+      en: Boolean(initialData?.readingTime),
+      vi: Boolean(initialData?.readingTimeVi),
+    });
+
+    // Check for an unsaved local draft (e.g. after power loss or browser crash)
+    try {
+      const raw = localStorage.getItem(autosaveKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as AutosavePayload;
+        if (parsed?.data && JSON.stringify(parsed.data) !== JSON.stringify(next)) {
+          const hasAnyText = Boolean(
+            parsed.data.title?.trim() ||
+              parsed.data.description?.trim() ||
+              parsed.data.content?.trim() ||
+              parsed.data.titleVi?.trim() ||
+              parsed.data.contentVi?.trim()
+          );
+          if (hasAnyText) {
+            setRecoverableDraft(parsed);
+            return;
+          }
+        }
+      }
+    } catch {
+      // ignore corrupted localStorage entry
     }
-  }, [initialData]);
+    setRecoverableDraft(null);
+  }, [initialData, autosaveKey]);
+
+  // Write the whole form snapshot to localStorage safely
+  const flushAutosave = useCallback(() => {
+    if (!isDirtyRef.current) return;
+    try {
+      const current = formRef.current;
+      // Pending File markers cannot survive a power outage; preserve any existing saved URL instead
+      const safeImage = isPendingImageUpload(current.image)
+        ? initialData?.image || ""
+        : current.image;
+      const payload: AutosavePayload = {
+        data: { ...current, image: safeImage },
+        savedAt: new Date().toISOString(),
+      };
+      localStorage.setItem(autosaveKey, JSON.stringify(payload));
+      setLastAutosavedAt(payload.savedAt);
+    } catch {
+      // storage quota full or unavailable
+    }
+  }, [autosaveKey, initialData?.image]);
+
+  // Fast debounced autosave (800ms after typing)
+  useEffect(() => {
+    if (!isDirty) return;
+    const timer = window.setTimeout(flushAutosave, 800);
+    return () => window.clearTimeout(timer);
+  }, [form, isDirty, flushAutosave]);
+
+  // Immediate synchronous flush on tab hide / page unload so sudden shutdowns lose nothing
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushAutosave();
+    };
+    const onPageHide = () => flushAutosave();
+
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("beforeunload", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("beforeunload", onPageHide);
+    };
+  }, [flushAutosave]);
+
+  const handleRestoreDraft = () => {
+    if (!recoverableDraft) return;
+    setForm(recoverableDraft.data);
+    setLastAutosavedAt(recoverableDraft.savedAt);
+    setRecoverableDraft(null);
+    toast.success("Unsaved draft restored");
+  };
+
+  const handleDiscardDraft = () => {
+    try {
+      localStorage.removeItem(autosaveKey);
+    } catch {
+      // ignore
+    }
+    setRecoverableDraft(null);
+    setLastAutosavedAt(null);
+    toast("Discarded local draft");
+  };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setForm((prev: typeof formData) => ({ ...prev, [name]: value }));
+    setForm((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleStatusChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setForm((prev: typeof formData) => ({ ...prev, status: e.target.value as BlogStatus }));
+    setForm((prev) => ({ ...prev, status: e.target.value as BlogStatus }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -134,7 +263,7 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
     const missingField = requiredFields.find((field) => !form[field]?.trim());
 
     if (missingField) {
-      toast.error("Please fill in all fields");
+      toast.error(`Please fill in ${missingField}`);
       return;
     }
 
@@ -156,62 +285,113 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
         datetime: initialData?.datetime || new Date().toISOString().split("T")[0],
         createdAt: initialData?.datetime || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        titleVi: (form as any).titleVi?.trim() || "",
-        descriptionVi: (form as any).descriptionVi?.trim() || "",
-        contentVi: (form as any).contentVi?.trim() || "",
-        readingTimeVi: (form as any).readingTimeVi?.trim() || "",
+        titleVi: form.titleVi.trim(),
+        descriptionVi: form.descriptionVi.trim(),
+        contentVi: form.contentVi.trim(),
+        readingTimeVi: form.readingTimeVi.trim(),
       };
 
       if (initialData?.docId) {
-        // Update existing blog - use document ID
         await updateDoc(doc(db, "blog", initialData.docId), await resolvePendingImageUploads(blogData));
-        toast.success("Blog updated successfully!");
+        toast.success("Blog updated!");
       } else {
-        // Create new blog - let Firestore auto-generate document ID
-        const docRef = await addDoc(collection(db, "blog"), await resolvePendingImageUploads(blogData));
-        toast.success("Blog created successfully!");
-        setForm(defaultValues);
+        await addDoc(collection(db, "blog"), await resolvePendingImageUploads(blogData));
+        toast.success("Blog created!");
+        setForm({ ...defaultValues });
       }
 
+      try {
+        localStorage.removeItem(autosaveKey);
+      } catch {
+        // ignore
+      }
+      setLastAutosavedAt(null);
+      setRecoverableDraft(null);
       invalidateCollectionCache("blog");
       onSuccess?.();
     } catch (error) {
       console.error("Error saving blog:", error);
-      toast.error("Failed to save blog. Please try again.");
+      toast.error("Failed to save blog. Your local draft is still safe.");
     } finally {
       setIsLoading(false);
     }
   };
 
+  const triggerSubmit = useCallback(() => {
+    formElementRef.current?.requestSubmit();
+  }, []);
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Language Toggle */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setLangTab("en")}
-          className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${
-            langTab === "en"
-              ? "bg-white/[0.12] secondary-color-text border border-[rgb(var(--primary-text-rgb)_/_0.2)]"
-              : "secondary-color-text opacity-50 hover:opacity-80 border border-transparent"
-          }`}
-        >
-          English
-        </button>
-        <button
-          type="button"
-          onClick={() => setLangTab("vi")}
-          className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${
-            langTab === "vi"
-              ? "bg-white/[0.12] secondary-color-text border border-[rgb(var(--primary-text-rgb)_/_0.2)]"
-              : "secondary-color-text opacity-50 hover:opacity-80 border border-transparent"
-          }`}
-        >
-          Tiếng Việt
-        </button>
-        {langTab === "vi" && (
-          <span className="text-xs secondary-color-text opacity-40 ml-1">Optional — English shown as fallback</span>
-        )}
+    <form ref={formElementRef} onSubmit={handleSubmit} className="space-y-6">
+      {/* Power-loss / Crash Recovery Banner */}
+      {recoverableDraft && (
+        <div className="rounded-[4px] border-2 border-[rgb(var(--primary-text-rgb)_/_0.85)] bg-[rgb(var(--primary-text-rgb)_/_0.07)] p-4 flex flex-wrap items-center justify-between gap-3 shadow-[3px_3px_0_rgb(var(--primary-text-rgb)_/_0.25)]">
+          <div className="flex items-start gap-3 min-w-0">
+            <FaHistory className="secondary-color-text mt-0.5 shrink-0" size={15} />
+            <div className="min-w-0">
+              <p className="font-heading font-bold text-sm secondary-color-text">
+                Unsaved draft found from {formatDateTime(recoverableDraft.savedAt)}
+              </p>
+              {recoverableDraft.data.title && (
+                <p className="text-xs font-mono secondary-color-text opacity-65 truncate mt-0.5">
+                  &ldquo;{recoverableDraft.data.title}&rdquo;
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button type="button" size="sm" onClick={handleRestoreDraft}>
+              Restore draft
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={handleDiscardDraft}
+              icon={<FaTrash size={11} />}
+            >
+              Discard
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Top row: Language Toggle + Live Autosave Indicator */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setLangTab("en")}
+            className={`mg-chip !py-1 !px-3.5 ${langTab === "en" ? "is-on" : ""}`}
+          >
+            English
+          </button>
+          <button
+            type="button"
+            onClick={() => setLangTab("vi")}
+            className={`mg-chip !py-1 !px-3.5 ${langTab === "vi" ? "is-on" : ""}`}
+          >
+            Tiếng Việt
+          </button>
+          {langTab === "vi" && (
+            <span className="text-xs secondary-color-text opacity-50 ml-1">
+              Optional — English shown as fallback
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 text-xs font-mono secondary-color-text opacity-65">
+          {lastAutosavedAt ? (
+            <>
+              <FaCheckCircle size={11} className="opacity-80" />
+              <span>Autosaved locally at {formatTime(lastAutosavedAt)}</span>
+            </>
+          ) : isDirty ? (
+            <span>Saving local backup...</span>
+          ) : (
+            <span className="opacity-60">Autosave ready</span>
+          )}
+        </div>
       </div>
 
       <div className="grid md:grid-cols-2 gap-6">
@@ -225,7 +405,7 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
         <FormInput
           label="Reading Time"
           name={langTab === "vi" ? "readingTimeVi" : "readingTime"}
-          value={langTab === "vi" ? (form as any).readingTimeVi : form.readingTime}
+          value={langTab === "vi" ? form.readingTimeVi : form.readingTime}
           onChange={(e) => {
             handleInputChange(e);
             setReadingTimeTouched((prev) => ({ ...prev, [langTab]: true }));
@@ -238,16 +418,16 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
         {form.status === "published"
           ? "This post will be visible to everyone"
           : form.status === "in-progress"
-          ? "Readers will see this is still being worked on"
-          : form.status === "draft"
-          ? "This post is hidden from readers"
-          : "This post is archived and won't appear in lists"}
+            ? "Readers will see this is still being worked on"
+            : form.status === "draft"
+              ? "This post is hidden from readers"
+              : "This post is archived and won't appear in lists"}
       </p>
 
       <FormInput
         label={langTab === "vi" ? "Blog Title (Tiếng Việt)" : "Blog Title"}
         name={langTab === "vi" ? "titleVi" : "title"}
-        value={langTab === "vi" ? (form as any).titleVi : form.title}
+        value={langTab === "vi" ? form.titleVi : form.title}
         onChange={handleInputChange}
         placeholder={langTab === "vi" ? "Nhập tiêu đề..." : "Enter an engaging blog title..."}
         required={langTab === "en"}
@@ -256,7 +436,7 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
       <FormInput
         label={langTab === "vi" ? "Description (Tiếng Việt)" : "Description"}
         name={langTab === "vi" ? "descriptionVi" : "description"}
-        value={langTab === "vi" ? (form as any).descriptionVi : form.description}
+        value={langTab === "vi" ? form.descriptionVi : form.description}
         onChange={handleInputChange}
         placeholder={langTab === "vi" ? "Viết tóm tắt ngắn..." : "Write a brief summary (2-3 sentences)..."}
         required={langTab === "en"}
@@ -264,7 +444,7 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
 
       <ImageUpload
         value={form.image}
-        onChange={(url) => setForm((prev: typeof defaultValues) => ({ ...prev, image: url }))}
+        onChange={(url) => setForm((prev) => ({ ...prev, image: url }))}
         label="Featured Image"
       />
 
@@ -273,7 +453,7 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
         name="category"
         value={form.category}
         onChange={handleInputChange}
-        placeholder="e.g., Technology, Tutorial, News"
+        placeholder="e.g., Go, Distributed Systems, Architecture"
         required
       />
       <p className="text-xs secondary-color-text opacity-60 -mt-4">
@@ -281,17 +461,18 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
       </p>
 
       <div>
-        <label className="block text-sm font-semibold secondary-color-text mb-3">
+        <label className="block text-sm font-heading font-semibold secondary-color-text mb-2.5">
           Content (Markdown){langTab === "vi" ? " — Tiếng Việt" : ""}
         </label>
         <MarkdownEditor
-          value={langTab === "vi" ? (form as any).contentVi : form.content}
+          value={langTab === "vi" ? form.contentVi : form.content}
+          onSaveShortcut={triggerSubmit}
           onChange={(content) => {
             const timeField = langTab === "vi" ? "readingTimeVi" : "readingTime";
-            setForm((prev: any) => ({
+            const contentField = langTab === "vi" ? "contentVi" : "content";
+            setForm((prev) => ({
               ...prev,
-              [langTab === "vi" ? "contentVi" : "content"]: content,
-              // keep reading time auto-filled unless the user edited it by hand
+              [contentField]: content,
               ...(readingTimeTouched[langTab]
                 ? {}
                 : { [timeField]: computeReadingTime(content) }),
@@ -302,12 +483,8 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
 
       <MarkdownGuide />
 
-      <Button
-        type="submit"
-        loading={isLoading}
-        fullWidth
-      >
-        {initialData?.docId ? "Update Blog" : "Create Blog"}
+      <Button type="submit" loading={isLoading} fullWidth size="lg">
+        {initialData?.docId ? "Update blog post" : "Publish / Save blog post"}
       </Button>
     </form>
   );
