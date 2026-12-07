@@ -14,6 +14,7 @@ import { MusicList } from "@/components/admin/MusicList";
 import { BucketList } from "@/components/admin/BucketList";
 import { ProjectList } from "@/components/admin/ProjectList";
 import { ProfileSettings } from "@/components/admin/ProfileSettings";
+import { SubscribersList } from "@/components/admin/SubscribersList";
 import { useAuth } from "@/context/auth-context";
 import { db } from "@/firebase/config";
 import {
@@ -32,6 +33,7 @@ import {
   FaMoon,
   FaHistory,
   FaExternalLinkAlt,
+  FaBell,
 } from "react-icons/fa";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -43,7 +45,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 export const dynamic = "force-dynamic";
 
-type Tab = "home" | "blog" | "gallery" | "music" | "bucketlist" | "projects" | "profile" | "timeline";
+type Tab = "home" | "blog" | "gallery" | "music" | "bucketlist" | "projects" | "timeline" | "subscribers" | "profile";
 type View = "form" | "list";
 
 interface EditingBlog {
@@ -118,6 +120,7 @@ interface Stats {
   bucketCount: number;
   projectCount: number;
   timelineCount: number;
+  subscriberCount: number;
 }
 
 const NAV_ITEMS: { key: Tab; label: string; icon: React.ReactNode }[] = [
@@ -128,6 +131,7 @@ const NAV_ITEMS: { key: Tab; label: string; icon: React.ReactNode }[] = [
   { key: "bucketlist", label: "Bucket List", icon: <FaList size={14} /> },
   { key: "projects", label: "Projects", icon: <FaCode size={15} /> },
   { key: "timeline", label: "Timeline", icon: <FaHistory size={14} /> },
+  { key: "subscribers", label: "Subscribers", icon: <FaBell size={14} /> },
   { key: "profile", label: "Profile", icon: <FaUserCircle size={15} /> },
 ];
 
@@ -149,6 +153,7 @@ export default function AdminPage() {
     bucketCount: 0,
     projectCount: 0,
     timelineCount: 0,
+    subscriberCount: 0,
   });
   const [formDirty, setFormDirty] = useState(false);
   const { user, loading, logOut } = useAuth();
@@ -178,7 +183,7 @@ export default function AdminPage() {
     const fetchStats = async () => {
       try {
         const { collection, getDocs } = await import("firebase/firestore");
-        const [blogSnap, gallerySnap, musicSnap, bucketSnap, projectSnap, timelineSnap] =
+        const [blogSnap, gallerySnap, musicSnap, bucketSnap, projectSnap, timelineSnap, subSnap] =
           await Promise.all([
             getDocs(collection(db, "blog")),
             getDocs(collection(db, "gallery")),
@@ -186,7 +191,9 @@ export default function AdminPage() {
             getDocs(collection(db, "bucketlist")),
             getDocs(collection(db, "projects")),
             getDocs(collection(db, "timeline")),
+            getDocs(collection(db, "subscribers")),
           ]);
+        const activeSubs = subSnap.docs.filter((d) => (d.data().status || "active") === "active").length;
         setStats({
           blogCount: blogSnap.size,
           galleryCount: gallerySnap.size,
@@ -194,6 +201,7 @@ export default function AdminPage() {
           bucketCount: bucketSnap.size,
           projectCount: projectSnap.size,
           timelineCount: timelineSnap.size,
+          subscriberCount: activeSubs,
         });
       } catch (e) {
         console.error("Error fetching stats:", e);
@@ -474,6 +482,20 @@ export default function AdminPage() {
       );
     }
 
+    if (activeTab === "subscribers") {
+      return (
+        <Card noPadding>
+          <CardHeader
+            title="Subscribers"
+            description="Readers who opted in to receive new article notifications"
+          />
+          <div className="p-6 sm:p-8">
+            <SubscribersList onCountChange={() => setRefreshTrigger((n) => n + 1)} />
+          </div>
+        </Card>
+      );
+    }
+
     if (activeTab === "home") {
       return (
         <div className="space-y-10">
@@ -718,7 +740,9 @@ export default function AdminPage() {
                         ? stats.projectCount
                         : item.key === "timeline"
                           ? stats.timelineCount
-                          : undefined;
+                          : item.key === "subscribers"
+                            ? stats.subscriberCount
+                            : undefined;
             return (
               <button
                 key={item.key}

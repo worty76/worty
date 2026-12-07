@@ -12,6 +12,8 @@ import {
   extractTocHeadings,
   type TocHeading,
 } from "@/components/blog/MarkdownRenderer";
+import { LanguageToggle, type BlogLang as Lang } from "@/components/blog/LanguageToggle";
+import { SubscribeBox } from "@/components/blog/SubscribeBox";
 
 interface MyBlog {
   category: Array<string>;
@@ -29,8 +31,6 @@ interface MyBlog {
   contentVi?: string;
   readingTimeVi?: string;
 }
-
-type Lang = "vi" | "en";
 
 function getLangPref(): Lang {
   if (typeof window === "undefined") return "vi";
@@ -115,11 +115,19 @@ export default function Page({ params }: { params: { id: string } }) {
   const [error, setError] = useState<string | null>(null);
   const [langPref, setLangState] = useState<Lang>("vi");
   const [activeHeadingId, setActiveHeadingId] = useState<string>("");
+  const [scrolledPastHeader, setScrolledPastHeader] = useState(false);
 
   const lang: Lang = TRANSLATIONS_ENABLED ? langPref : "en";
 
   useEffect(() => {
     setLangState(getLangPref());
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => setScrolledPastHeader(window.scrollY > 340);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const setLang = (l: Lang) => {
@@ -154,11 +162,16 @@ export default function Page({ params }: { params: { id: string } }) {
     fetchBlog();
   }, [params.id]);
 
-  const displayContent = blog
-    ? lang === "vi" && blog.contentVi
-      ? blog.contentVi
-      : blog.content
-    : "";
+  const hasEnContent = Boolean(blog?.content?.trim());
+  const hasViContent = Boolean(blog?.contentVi?.trim());
+  const isMissingLangContent =
+    Boolean(blog) &&
+    TRANSLATIONS_ENABLED &&
+    (lang === "vi" ? !hasViContent : !hasEnContent);
+
+  const displayContent = !blog || isMissingLangContent
+    ? ""
+    : (lang === "vi" ? blog.contentVi : blog.content) || "";
 
   const headings = useMemo(() => extractTocHeadings(displayContent), [displayContent]);
 
@@ -222,13 +235,17 @@ export default function Page({ params }: { params: { id: string } }) {
     );
   }
 
-  const displayTitle = lang === "vi" && blog.titleVi ? blog.titleVi : blog.title;
+  const displayTitle =
+    lang === "vi" && blog.titleVi?.trim() ? blog.titleVi : blog.title;
   const displayDescription =
-    lang === "vi" && blog.descriptionVi ? blog.descriptionVi : blog.description;
+    lang === "vi" && blog.descriptionVi?.trim()
+      ? blog.descriptionVi
+      : blog.description;
   const displayReadingTime =
-    lang === "vi" && blog.readingTimeVi ? blog.readingTimeVi : blog.readingTime;
-  const hasVi = Boolean(blog.titleVi || blog.descriptionVi || blog.contentVi);
-  const showToc = headings.length >= 2;
+    lang === "vi" && blog.readingTimeVi?.trim()
+      ? blog.readingTimeVi
+      : blog.readingTime;
+  const showToc = !isMissingLangContent && headings.length >= 2;
 
   return (
     <>
@@ -269,27 +286,8 @@ export default function Page({ params }: { params: { id: string } }) {
                   {blog.readingTime && <span> / {displayReadingTime} read</span>}
                 </time>
 
-                {TRANSLATIONS_ENABLED && hasVi && (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setLang("en")}
-                      aria-pressed={lang === "en"}
-                      title="Read in English"
-                      className={`mg-chip !py-0.5 !px-2.5 !text-xs ${lang === "en" ? "is-on" : ""}`}
-                    >
-                      EN
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLang("vi")}
-                      aria-pressed={lang === "vi"}
-                      title="Đọc bằng tiếng Việt"
-                      className={`mg-chip !py-0.5 !px-2.5 !text-xs ${lang === "vi" ? "is-on" : ""}`}
-                    >
-                      VI
-                    </button>
-                  </div>
+                {TRANSLATIONS_ENABLED && (
+                  <LanguageToggle lang={lang} onChange={setLang} variant="full" />
                 )}
               </div>
 
@@ -324,13 +322,54 @@ export default function Page({ params }: { params: { id: string } }) {
             )}
 
             <article className="max-w-none w-full">
-              <p className="text-lg secondary-color-text italic text-center my-8 opacity-80">
-                {displayDescription}
-              </p>
-              <MarkdownRenderer content={displayContent || ""} />
+              {isMissingLangContent ? (
+                <div className="my-10 mg-panel mg-static px-6 py-10 text-center space-y-4">
+                  <p className="font-heading text-xl font-bold secondary-color-text">
+                    {lang === "vi"
+                      ? "Vietnamese version is coming soon"
+                      : "English version is coming soon"}
+                  </p>
+                  <p className="text-sm secondary-color-text opacity-65 max-w-md mx-auto">
+                    {lang === "vi"
+                      ? "This article hasn't been translated into Vietnamese yet."
+                      : "This article hasn't been translated into English yet."}
+                  </p>
+                  {lang === "vi" && hasEnContent && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setLang("en")}
+                        className="mg-btn mg-btn-ink"
+                      >
+                        Read in English
+                      </button>
+                    </div>
+                  )}
+                  {lang === "en" && hasViContent && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setLang("vi")}
+                        className="mg-btn mg-btn-ink"
+                      >
+                        Đọc bản Tiếng Việt
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <p className="text-lg secondary-color-text italic text-center my-8 opacity-80">
+                    {displayDescription}
+                  </p>
+                  <MarkdownRenderer content={displayContent} />
+                </>
+              )}
             </article>
 
-            <div className="mt-14 mb-8 mx-auto max-w-xl text-center mg-panel mg-static px-6 py-8">
+            <SubscribeBox defaultLang={lang} className="mt-12" />
+
+            <div className="mt-8 mb-8 mx-auto max-w-xl text-center mg-panel mg-static px-6 py-8">
               <span className="mg-end secondary-color-text">おわり</span>
               <h3 className="text-xl font-heading font-semibold secondary-color-text mb-3">
                 Did you enjoy this article?
@@ -352,6 +391,13 @@ export default function Page({ params }: { params: { id: string } }) {
           )}
         </div>
       </div>
+
+      {/* Mid-article floating language switcher — appears only after scrolling past the header */}
+      {TRANSLATIONS_ENABLED && scrolledPastHeader && (
+        <div className="fixed bottom-6 right-6 z-30 animate-mascot-pop">
+          <LanguageToggle lang={lang} onChange={setLang} variant="compact" />
+        </div>
+      )}
     </>
   );
 }

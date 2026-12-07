@@ -10,6 +10,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { TRANSLATIONS_ENABLED } from "@/lib/flags";
 import { annotate } from "rough-notation";
 import { getThemeInkColor } from "@/components/ui/RoughMark";
+import { LanguageToggle, type BlogLang as Lang } from "@/components/blog/LanguageToggle";
 
 interface BlogPost {
   docId: string;
@@ -24,8 +25,6 @@ interface BlogPost {
   readingTimeVi?: string;
 }
 
-type Lang = "vi" | "en";
-
 function getLangPref(): Lang {
   if (typeof window === "undefined") return "vi";
   return (localStorage.getItem("blog-lang-preference") as Lang) || "vi";
@@ -36,7 +35,7 @@ function useBlogLang() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setLang(getLangPref());
+    setLangState(getLangPref());
     setMounted(true);
   }, []);
 
@@ -73,8 +72,10 @@ function formatDistance(dateString: string): string {
 }
 
 const BlogCard = memo(({ post, lang }: { post: BlogPost; lang: Lang }) => {
-  const { docId, title, datetime, readingTime, status, titleVi } = post;
+  const { docId, title, datetime, readingTime, readingTimeVi, status, titleVi } = post;
+  const hasVi = Boolean(titleVi);
   const displayTitle = (lang === "vi" && titleVi) ? titleVi : title;
+  const displayReadingTime = (lang === "vi" && readingTimeVi) ? readingTimeVi : readingTime;
 
   const isPublished = status === "published";
   const titleRef = useRef<HTMLSpanElement>(null);
@@ -117,12 +118,20 @@ const BlogCard = memo(({ post, lang }: { post: BlogPost; lang: Lang }) => {
   };
 
   const metaRow = (
-    <div className="flex items-center gap-2.5 text-xs font-mono secondary-color-text opacity-55">
+    <div className="flex items-center flex-wrap gap-2.5 text-xs font-mono secondary-color-text opacity-55">
       <time dateTime={datetime}>{formatDistance(datetime)}</time>
-      {readingTime && (
+      {displayReadingTime && (
         <>
           <span aria-hidden="true" className="opacity-45">/</span>
-          <span>{readingTime} read</span>
+          <span>{displayReadingTime} read</span>
+        </>
+      )}
+      {TRANSLATIONS_ENABLED && hasVi && (
+        <>
+          <span aria-hidden="true" className="opacity-45">/</span>
+          <span className="px-1.5 py-0.5 rounded-[2px] border border-[rgb(var(--primary-text-rgb)_/_0.4)] text-[10px] leading-none">
+            EN · VI
+          </span>
         </>
       )}
     </div>
@@ -229,31 +238,8 @@ export default function Blog() {
   return (
     <div className="w-full max-w-4xl py-4">
       {TRANSLATIONS_ENABLED && (
-        <div className="flex items-center justify-start mb-2">
-          <div className="flex items-center gap-0.5 bg-[rgb(var(--primary-text-rgb)_/_0.06)] rounded-full p-0.5">
-            <button
-              onClick={() => setLang("en")}
-              aria-pressed={lang === "en"}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                lang === "en"
-                  ? "bg-[rgb(var(--primary-text-rgb)_/_0.12)] secondary-color-text"
-                  : "secondary-color-text opacity-40 hover:opacity-70"
-              }`}
-            >
-              EN
-            </button>
-            <button
-              onClick={() => setLang("vi")}
-              aria-pressed={lang === "vi"}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                lang === "vi"
-                  ? "bg-[rgb(var(--primary-text-rgb)_/_0.12)] secondary-color-text"
-                  : "secondary-color-text opacity-40 hover:opacity-70"
-              }`}
-            >
-              VI
-            </button>
-          </div>
+        <div className="mb-4">
+          <LanguageToggle lang={lang} onChange={setLang} variant="compact" />
         </div>
       )}
       <div className="flex flex-col divide-y divide-dashed divide-[rgb(var(--primary-text-rgb)_/_0.14)]">

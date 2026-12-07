@@ -4,12 +4,13 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { ImageUpload } from "./ImageUpload";
 import { Button } from "@/components/ui/Button";
-import { FormInput, FormSelect } from "@/components/ui/FormInput";
+import { FormInput, FormSelect, Switch } from "@/components/ui/FormInput";
 import { BlogStatus } from "@/components/ui/StatusBadge";
 import { MarkdownGuide } from "./MarkdownGuide";
 import toast from "react-hot-toast";
-import { collection, addDoc, updateDoc, doc } from "firebase/firestore";
+import { collection, addDoc, updateDoc, doc, getDocs } from "firebase/firestore";
 import { db } from "@/firebase/config";
+import { useAuth } from "@/context/auth-context";
 import { invalidateCollectionCache } from "@/lib/firestore-cache";
 import { isPendingImageUpload, resolvePendingImageUploads } from "@/lib/image-uploads";
 import { FaCheckCircle, FaHistory, FaTrash } from "react-icons/fa";
@@ -122,7 +123,10 @@ function formatDateTime(iso: string): string {
 }
 
 export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProps) {
+  const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
+  const [notifySubscribers, setNotifySubscribers] = useState(false);
+  const [activeSubscriberCount, setActiveSubscriberCount] = useState<number | null>(null);
   const [langTab, setLangTab] = useState<LanguageTab>("en");
   const [readingTimeTouched, setReadingTimeTouched] = useState({
     en: Boolean(initialData?.readingTime),
@@ -147,6 +151,29 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
+
+  // Load active subscriber count when post status is "published"
+  useEffect(() => {
+    if (form.status !== "published") {
+      setNotifySubscribers(false);
+      return;
+    }
+    let cancelled = false;
+    getDocs(collection(db, "subscribers"))
+      .then((snap) => {
+        if (cancelled) return;
+        const count = snap.docs.filter(
+          (d) => (d.data().status || "active") === "active"
+        ).length;
+        setActiveSubscriberCount(count);
+      })
+      .catch(() => {
+        if (!cancelled) setActiveSubscriberCount(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.status]);
 
   // Reset form when switching which post is being edited
   useEffect(() => {
@@ -291,13 +318,64 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
         readingTimeVi: form.readingTimeVi.trim(),
       };
 
+      let savedPostId = initialData?.docId || "";
       if (initialData?.docId) {
         await updateDoc(doc(db, "blog", initialData.docId), await resolvePendingImageUploads(blogData));
         toast.success("Blog updated!");
       } else {
-        await addDoc(collection(db, "blog"), await resolvePendingImageUploads(blogData));
+        const docRef = await addDoc(collection(db, "blog"), await resolvePendingImageUploads(blogData));
+        savedPostId = docRef.id;
         toast.success("Blog created!");
         setForm({ ...defaultValues });
+      }
+
+      // Optionally notify active subscribers when publishing
+      if (notifySubscribers && form.status === "published" && savedPostId && user) {
+        try {
+          const snap = await getDocs(collection(db, "subscribers"));
+          const subscribers = snap.docs
+            .map((d) => d.data())
+            .filter((s) => (s.status || "active") === "active" && s.email && s.unsubscribeToken)
+            .map((s) => ({
+              email: s.email as string,
+              lang: (s.lang as "en" | "vi") || "en",
+              unsubscribeToken: s.unsubscribeToken as string,
+            }));
+
+          if (subscribers.length > 0) {
+            const idToken = await user.getIdToken();
+            const res = await fetch("/api/notify-subscribers", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${idToken}`,
+              },
+              body: JSON.stringify({
+                postId: savedPostId,
+                title: blogData.title,
+                description: blogData.description,
+                readingTime: blogData.readingTime,
+                titleVi: blogData.titleVi,
+                descriptionVi: blogData.descriptionVi,
+                readingTimeVi: blogData.readingTimeVi,
+                subscribers,
+              }),
+            });
+            const result = await res.json().catch(() => null);
+            if (res.ok && result?.configured === false) {
+              toast("Post saved! Add RESEND_API_KEY to .env to send notification emails.", {
+                duration: 5000,
+              });
+            } else if (res.ok && result?.sent > 0) {
+              toast.success(`Notified ${result.sent} subscriber(s) by email!`);
+            } else if (!res.ok) {
+              toast.error("Post saved, but email notification failed.");
+            }
+          }
+        } catch (notifyErr) {
+          console.error("Error notifying subscribers:", notifyErr);
+          toast.error("Post saved, but email notification failed.");
+        }
       }
 
       try {
@@ -482,6 +560,22 @@ export function BlogForm({ initialData, onSuccess, onDirtyChange }: BlogFormProp
       </div>
 
       <MarkdownGuide />
+
+      {form.status === "published" && (
+        <Switch
+          label="Notify subscribers by email"
+          description={
+            activeSubscriberCount === null
+              ? "Send a notification email to active subscribers when saving"
+              : activeSubscriberCount === 0
+                ? "No active subscribers yet"
+                : `Send a new-article email to ${activeSubscriberCount} active subscriber${activeSubscriberCount === 1 ? "" : "s"}`
+          }
+          checked={notifySubscribers}
+          onChange={setNotifySubscribers}
+          disabled={activeSubscriberCount === 0}
+        />
+      )}
 
       <Button type="submit" loading={isLoading} fullWidth size="lg">
         {initialData?.docId ? "Update blog post" : "Publish / Save blog post"}
