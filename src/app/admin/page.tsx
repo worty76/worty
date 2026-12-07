@@ -106,11 +106,19 @@ interface EditingProject {
   order: number;
   featured: boolean;
   contributed?: boolean;
+  category?: string;
   myRole?: string;
   contributions?: string;
   features?: string;
   stars?: number | string;
   installations?: number | string;
+  titleVi?: string;
+  descriptionVi?: string;
+  whyItExists?: string;
+  whyItExistsVi?: string;
+  myRoleVi?: string;
+  contributionsVi?: string;
+  featuresVi?: string;
 }
 
 interface Stats {
@@ -332,11 +340,19 @@ export default function AdminPage() {
       order: item.order,
       featured: item.featured,
       contributed: !!item.contributed,
+      category: item.category,
       myRole: item.myRole || "",
       contributions: (item.contributions ?? []).join("\n"),
       features: (item.features ?? []).join("\n"),
       stars: item.stars ?? "",
       installations: item.installations ?? "",
+      titleVi: item.titleVi || "",
+      descriptionVi: item.descriptionVi || "",
+      whyItExists: item.whyItExists || "",
+      whyItExistsVi: item.whyItExistsVi || "",
+      myRoleVi: item.myRoleVi || "",
+      contributionsVi: (item.contributionsVi ?? []).join("\n"),
+      featuresVi: (item.featuresVi ?? []).join("\n"),
     });
     setCurrentView("form");
   };

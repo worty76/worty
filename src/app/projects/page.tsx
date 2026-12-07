@@ -13,6 +13,8 @@ interface Project {
   category?: string;
   title: string;
   description: string;
+  titleVi?: string;
+  descriptionVi?: string;
   techStack: string;
   imageUrl: string;
   githubUrl?: string;
@@ -35,7 +37,18 @@ function projectCategory(p: Project): string {
   return p.category ?? (p.contributed ? "contribute" : "own");
 }
 
-function CardContent({ project, index }: { project: Project; index: number }) {
+function CardContent({
+  project,
+  index,
+  isVi,
+}: {
+  project: Project;
+  index: number;
+  isVi: boolean;
+}) {
+  const displayTitle = isVi && project.titleVi?.trim() ? project.titleVi : project.title;
+  const displayDesc =
+    isVi && project.descriptionVi?.trim() ? project.descriptionVi : project.description;
   return (
     <>
       <span className="mg-no absolute top-2 right-3">No.{String(index + 1).padStart(2, "0")}</span>
@@ -44,7 +57,7 @@ function CardContent({ project, index }: { project: Project; index: number }) {
         {project.imageUrl ? (
           <Image
             src={project.imageUrl}
-            alt={project.title}
+            alt={displayTitle}
             width={160}
             height={160}
             quality={90}
@@ -52,7 +65,7 @@ function CardContent({ project, index }: { project: Project; index: number }) {
           />
         ) : (
           <span className="secondary-color-text/20 text-xl font-bold font-heading">
-            {project.title.charAt(0)}
+            {displayTitle.charAt(0)}
           </span>
         )}
       </div>
@@ -61,16 +74,16 @@ function CardContent({ project, index }: { project: Project; index: number }) {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1 flex-wrap">
           <h3 className="secondary-color-text font-semibold font-heading text-base truncate">
-            {project.title}
+            {displayTitle}
           </h3>
           {project.contributed && (
             <span className="shrink-0 mg-caption !text-[9px] !py-0">
-              Contributed
+              {isVi ? "Đóng góp" : "Contributed"}
             </span>
           )}
           {project.featured && (
             <span className="shrink-0 mg-stamp">
-              Featured
+              {isVi ? "Nổi bật" : "Featured"}
             </span>
           )}
           {!!project.stars && project.stars > 0 && (
@@ -80,7 +93,7 @@ function CardContent({ project, index }: { project: Project; index: number }) {
           )}
         </div>
         <p className="secondary-color-text/50 text-sm leading-relaxed line-clamp-2">
-          {project.description}
+          {displayDesc}
         </p>
       </div>
 
@@ -197,7 +210,7 @@ export default function ProjectsPage() {
                     rel="noopener noreferrer"
                     className={cardClass}
                   >
-                    <CardContent project={project} index={index} />
+                    <CardContent project={project} index={index} isVi={isVi} />
                   </a>
                 );
               }
@@ -208,7 +221,7 @@ export default function ProjectsPage() {
                   href={`/projects/${project.id}`}
                   className={cardClass}
                 >
-                  <CardContent project={project} index={index} />
+                  <CardContent project={project} index={index} isVi={isVi} />
                 </Link>
               );
             })}
