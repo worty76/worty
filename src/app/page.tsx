@@ -132,7 +132,7 @@ export default function Home() {
       </RoughGroup>
 
       <section className="mt-14 max-w-[46rem]">
-        <h2 className="mg-section text-xl sm:text-2xl font-heading font-bold secondary-color-text mb-4">
+        <h2 className="mg-section text-xl sm:text-2xl font-heading font-bold secondary-color-text mb-3">
           {isVi ? (
             <span>
               <span className="mg-brush">Bài viết</span> của mình
@@ -143,6 +143,16 @@ export default function Home() {
             </span>
           )}
         </h2>
+        <div className="flex flex-wrap items-center gap-2.5 mb-4">
+          <span className="mg-stamp">
+            {isVi ? "100% viết tay" : "100% human-written"}
+          </span>
+          <p className="text-xs font-mono secondary-color-text opacity-60">
+            {isVi
+              ? "Mọi bài viết và nội dung trên trang đều do mình tự viết, không dùng AI."
+              : "All articles and content here are written by hand, no AI."}
+          </p>
+        </div>
         <Blog />
       </section>
 
