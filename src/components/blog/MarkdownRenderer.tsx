@@ -198,7 +198,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
     },
     p({ children, ...props }) {
       return (
-        <p className="secondary-color-text opacity-90 leading-[1.8] my-4" {...props}>
+        <p className="text-[17px] sm:text-[18px] secondary-color-text opacity-90 leading-[1.78] my-5" {...props}>
           {children}
         </p>
       );
@@ -226,14 +226,14 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
     },
     ul({ children, ...props }) {
       return (
-        <ul className="list-disc pl-6 my-4 space-y-2 secondary-color-text opacity-90" {...props}>
+        <ul className="list-disc pl-6 my-5 space-y-2.5 text-[17px] sm:text-[18px] secondary-color-text opacity-90" {...props}>
           {children}
         </ul>
       );
     },
     ol({ children, ...props }) {
       return (
-        <ol className="list-decimal pl-6 my-4 space-y-2 secondary-color-text opacity-90" {...props}>
+        <ol className="list-decimal pl-6 my-5 space-y-2.5 text-[17px] sm:text-[18px] secondary-color-text opacity-90" {...props}>
           {children}
         </ol>
       );

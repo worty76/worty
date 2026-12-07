@@ -251,15 +251,15 @@ export default function Page({ params }: { params: { id: string } }) {
     <>
       <ReadingProgressBar />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
         <div
           className={
             showToc
-              ? "grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_220px] gap-10 items-start"
-              : "max-w-4xl mx-auto"
+              ? "grid grid-cols-1 xl:grid-cols-[minmax(0,700px)_210px] justify-center gap-12 items-start"
+              : "max-w-[700px] mx-auto"
           }
         >
-          <div className="min-w-0 max-w-4xl w-full mx-auto">
+          <div className="min-w-0 max-w-[700px] w-full mx-auto">
             <header className="mb-6">
               <div className="flex flex-wrap gap-2 mb-4">
                 {blog.category.map((item, index) => (
@@ -269,7 +269,7 @@ export default function Page({ params }: { params: { id: string } }) {
                 ))}
               </div>
 
-              <h1 className="text-3xl sm:text-4xl font-heading font-bold leading-tight mb-4 secondary-color-text">
+              <h1 className="text-3xl sm:text-4xl font-heading font-bold leading-[1.22] sm:leading-[1.22] mb-4 secondary-color-text">
                 {displayTitle}{" "}
                 {blog.status && blog.status !== "published" && (
                   <StatusBadge status={blog.status} />
@@ -296,8 +296,8 @@ export default function Page({ params }: { params: { id: string } }) {
               </p>
             </header>
 
-            <div className="my-8 w-full">
-              <div className="aspect-video w-full relative overflow-hidden mg-panel mg-static">
+            <div className="my-7 w-full">
+              <div className="aspect-video max-h-[400px] w-full relative overflow-hidden mg-panel mg-static">
                 <Image
                   src={blog.image}
                   fill

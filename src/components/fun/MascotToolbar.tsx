@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { FaPaw, FaTimes } from "react-icons/fa";
 import { useMascot } from "@/context/mascot-context";
 import type { Character } from "@/components/fun/sprites";
+import { isBlogArticlePath } from "@/lib/site";
 
 /** Static preview of a character's idle pose, cropped from its sheet */
 function MascotPreview({ c }: { c: Character }) {
@@ -48,7 +49,13 @@ export function MascotToolbar() {
   const { characters, enabled, toggle, setAllEnabled } = useMascot();
   const [open, setOpen] = useState(false);
 
-  if (pathname?.startsWith("/admin") || pathname?.startsWith("/journey")) return null;
+  if (
+    pathname?.startsWith("/admin") ||
+    pathname?.startsWith("/journey") ||
+    isBlogArticlePath(pathname)
+  ) {
+    return null;
+  }
 
   const roster = Object.values(characters);
   const activeCount = roster.filter((c) => enabled[c.id]).length;

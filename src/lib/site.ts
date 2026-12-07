@@ -14,3 +14,24 @@ export const JOURNEY_ENABLED = false;
 
 /** flip to true to bring back the display hall (/systems) homepage button */
 export const DISPLAY_HALL_ENABLED = false;
+
+const NON_ARTICLE_SEGMENTS = new Set([
+  "admin",
+  "api",
+  "bucket-list",
+  "gallery",
+  "journey",
+  "music",
+  "projects",
+  "support",
+  "systems",
+  "timeline",
+  "unsubscribe",
+]);
+
+/** True on individual blog article routes (`/[id]`) where quiet reading mode applies */
+export function isBlogArticlePath(pathname: string | null): boolean {
+  if (!pathname || pathname === "/") return false;
+  const segments = pathname.split("/").filter(Boolean);
+  return segments.length === 1 && !NON_ARTICLE_SEGMENTS.has(segments[0]);
+}

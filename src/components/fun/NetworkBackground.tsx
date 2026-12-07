@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+import { isBlogArticlePath } from "@/lib/site";
 
 /**
  * Living distributed-systems schematic background (ink-on-paper edition).
@@ -105,12 +107,63 @@ function pointOnChamfer(
 
 export function NetworkBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pathname = usePathname();
+  const quietMode = isBlogArticlePath(pathname);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+
+    // Quiet reading mode on blog articles: render only a calm static dot grid
+    if (quietMode) {
+      let inkRgb: RGB = { r: 221, g: 198, b: 182 };
+      const readInk = () => {
+        const c = getComputedStyle(document.documentElement)
+          .getPropertyValue("--primary-text-rgb")
+          .trim()
+          .split(/\s+/)
+          .map(Number);
+        if (c.length === 3 && c.every((n) => !Number.isNaN(n))) {
+          inkRgb = { r: c[0], g: c[1], b: c[2] };
+        }
+      };
+      const drawQuietPaper = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        const step = 32;
+        ctx.fillStyle = `rgba(${inkRgb.r},${inkRgb.g},${inkRgb.b},0.05)`;
+        for (let y = step / 2; y < h; y += step) {
+          for (let x = step / 2; x < w; x += step) {
+            ctx.fillRect(x, y, 1.2, 1.2);
+          }
+        }
+      };
+
+      readInk();
+      drawQuietPaper();
+
+      const themeObserver = new MutationObserver(() => {
+        readInk();
+        drawQuietPaper();
+      });
+      themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme"],
+      });
+      window.addEventListener("resize", drawQuietPaper);
+      return () => {
+        themeObserver.disconnect();
+        window.removeEventListener("resize", drawQuietPaper);
+      };
+    }
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reduced = motion.matches;
@@ -645,7 +698,7 @@ export function NetworkBackground() {
       motion.removeEventListener("change", onMotion);
       themeObserver.disconnect();
     };
-  }, []);
+  }, [quietMode]);
 
   return (
     <canvas
