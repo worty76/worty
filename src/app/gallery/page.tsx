@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { fetchCollectionCached } from "@/lib/firestore-cache";
 import { GalleryGrid } from "@/components/gallery/GalleryGrid";
 import { FaTag, FaFilter } from "react-icons/fa";
+import { useLang } from "@/context/lang-context";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,8 @@ interface GalleryItem {
 type FilterType = "category" | "tag";
 
 export default function GalleryPage() {
+  const { lang } = useLang();
+  const isVi = lang === "vi";
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState("All");
@@ -83,10 +86,20 @@ export default function GalleryPage() {
         <div className="mg-head mb-12">
           <span className="mg-kana">思い出</span>
           <h1 className="font-heading text-4xl md:text-5xl font-bold secondary-color-text mb-5 transition-colors duration-1000">
-            My <span className="mg-brush">Memories</span>
+            {isVi ? (
+              <>
+                Góc <span className="mg-brush">Kỷ niệm</span>
+              </>
+            ) : (
+              <>
+                My <span className="mg-brush">Memories</span>
+              </>
+            )}
           </h1>
           <p className="secondary-color-text opacity-70 text-lg max-w-2xl mx-auto transition-colors duration-1000">
-            A collection of moments and adventures from my journey
+            {isVi
+              ? "Những khoảnh khắc và chuyến đi đáng nhớ trên hành trình của mình"
+              : "A collection of moments and adventures from my journey"}
           </p>
         </div>
 

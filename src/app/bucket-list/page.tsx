@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { fetchCollectionCached } from "@/lib/firestore-cache";
 import { FaCheck } from "react-icons/fa";
+import { useLang } from "@/context/lang-context";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ interface BucketItem {
 const STATUS_FILTERS = ["All", "Completed", "Remaining"] as const;
 
 export default function BucketListPage() {
+  const { lang } = useLang();
+  const isVi = lang === "vi";
   const [items, setItems] = useState<BucketItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState("All");
@@ -68,10 +71,20 @@ export default function BucketListPage() {
         <div className="mb-8 mg-head">
           <span className="mg-kana">やりたいこと</span>
           <h1 className="secondary-color-text font-heading text-3xl md:text-4xl font-bold mb-4">
-            100 Things To Do <span className="mg-brush">Before I Die</span>
+            {isVi ? (
+              <>
+                100 điều muốn làm <span className="mg-brush">trong đời</span>
+              </>
+            ) : (
+              <>
+                100 Things To Do <span className="mg-brush">Before I Die</span>
+              </>
+            )}
           </h1>
           <p className="text-sm secondary-color-text opacity-50 mt-1">
-            {completedCount} of {totalCount} completed
+            {isVi
+              ? `Đã hoàn thành ${completedCount} / ${totalCount}`
+              : `${completedCount} of ${totalCount} completed`}
           </p>
         </div>
 

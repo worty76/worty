@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { fetchCollectionCached } from "@/lib/firestore-cache";
-import { useEffect, useState, memo, useRef, useCallback } from "react";
+import { useEffect, useState, memo, useRef } from "react";
 import { BlogCardSkeleton } from "@/components/blog/BlogCardSkeleton";
 import { StatusBadge, BlogStatus } from "@/components/ui/StatusBadge";
 import { usePagination } from "@/hooks/usePagination";
@@ -10,7 +10,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { TRANSLATIONS_ENABLED } from "@/lib/flags";
 import { annotate } from "rough-notation";
 import { getThemeInkColor } from "@/components/ui/RoughMark";
-import { LanguageToggle, type BlogLang as Lang } from "@/components/blog/LanguageToggle";
+import { useLang, type SiteLang as Lang } from "@/context/lang-context";
 
 interface BlogPost {
   docId: string;
@@ -25,50 +25,29 @@ interface BlogPost {
   readingTimeVi?: string;
 }
 
-function getLangPref(): Lang {
-  if (typeof window === "undefined") return "vi";
-  return (localStorage.getItem("blog-lang-preference") as Lang) || "vi";
-}
-
-function useBlogLang() {
-  const [lang, setLangState] = useState<Lang>("vi");
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setLangState(getLangPref());
-    setMounted(true);
-  }, []);
-
-  const setLang = useCallback((l: Lang) => {
-    setLangState(l);
-    localStorage.setItem("blog-lang-preference", l);
-  }, []);
-
-  return { lang, setLang, mounted };
-}
-
-// Format date like "5 days ago" similar to xetera.dev
-function formatDistance(dateString: string): string {
+function formatDistance(dateString: string, lang: Lang): string {
   const date = new Date(dateString);
   const now = new Date();
   const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
-  const intervals = {
-    year: 31536000,
-    month: 2592000,
-    week: 604800,
-    day: 86400,
-    hour: 3600,
-    minute: 60,
-  };
+  const intervals: Array<[string, string, number]> = [
+    ["year", "năm", 31536000],
+    ["month", "tháng", 2592000],
+    ["week", "tuần", 604800],
+    ["day", "ngày", 86400],
+    ["hour", "giờ", 3600],
+    ["minute", "phút", 60],
+  ];
 
-  for (const [unit, secondsInUnit] of Object.entries(intervals)) {
+  for (const [enUnit, viUnit, secondsInUnit] of intervals) {
     const interval = Math.floor(seconds / secondsInUnit);
     if (interval >= 1) {
-      return `Posted ${interval} ${unit}${interval > 1 ? "s" : ""} ago`;
+      return lang === "vi"
+        ? `Đăng ${interval} ${viUnit} trước`
+        : `Posted ${interval} ${enUnit}${interval > 1 ? "s" : ""} ago`;
     }
   }
-  return "Posted just now";
+  return lang === "vi" ? "Vừa mới đăng" : "Posted just now";
 }
 
 const BlogCard = memo(({ post, lang }: { post: BlogPost; lang: Lang }) => {
@@ -119,11 +98,11 @@ const BlogCard = memo(({ post, lang }: { post: BlogPost; lang: Lang }) => {
 
   const metaRow = (
     <div className="flex items-center flex-wrap gap-2.5 text-xs font-mono secondary-color-text opacity-55">
-      <time dateTime={datetime}>{formatDistance(datetime)}</time>
+      <time dateTime={datetime}>{formatDistance(datetime, lang)}</time>
       {displayReadingTime && (
         <>
           <span aria-hidden="true" className="opacity-45">/</span>
-          <span>{displayReadingTime} read</span>
+          <span>{lang === "vi" ? `${displayReadingTime} đọc` : `${displayReadingTime} read`}</span>
         </>
       )}
       {TRANSLATIONS_ENABLED && hasVi && (
@@ -171,7 +150,7 @@ const BlogCard = memo(({ post, lang }: { post: BlogPost; lang: Lang }) => {
 BlogCard.displayName = "BlogCard";
 
 export default function Blog() {
-  const { lang: prefLang, setLang, mounted } = useBlogLang();
+  const { lang: prefLang } = useLang();
   const lang: Lang = TRANSLATIONS_ENABLED ? prefLang : "en";
   const [state, setState] = useState({
     posts: [] as BlogPost[],
@@ -229,19 +208,14 @@ export default function Blog() {
     return (
       <div className="w-full max-w-4xl px-4 py-12">
         <div className="secondary-color-text opacity-60">
-          No blog posts found
+          {lang === "vi" ? "Chưa có bài viết nào." : "No blog posts found."}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full max-w-4xl py-4">
-      {TRANSLATIONS_ENABLED && (
-        <div className="mb-4">
-          <LanguageToggle lang={lang} onChange={setLang} variant="compact" />
-        </div>
-      )}
+    <div className="w-full max-w-4xl py-2">
       <div className="flex flex-col divide-y divide-dashed divide-[rgb(var(--primary-text-rgb)_/_0.14)]">
         {visiblePosts.map((post) => (
           <BlogCard key={post.docId} post={post} lang={lang} />

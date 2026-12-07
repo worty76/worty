@@ -8,6 +8,7 @@ import { MascotLayer } from "@/components/fun/MascotLayer";
 import { MascotToolbar } from "@/components/fun/MascotToolbar";
 import { MascotProvider } from "@/context/mascot-context";
 import { ThemeProvider } from "@/context/theme-context";
+import { LanguageProvider } from "@/context/lang-context";
 import { AuthProvider } from "@/context/auth-context";
 import { RouteAnalytics } from "@/components/RouteAnalytics";
 import NextTopLoader from "nextjs-toploader";
@@ -116,7 +117,8 @@ export default function RootLayout({
         <NetworkBackground />
         <AuthProvider>
           <ThemeProvider>
-            <MascotProvider>
+            <LanguageProvider>
+              <MascotProvider>
               <NextTopLoader
                 color="var(--color-primary-text)"
                 initialPosition={0.08}
@@ -161,7 +163,8 @@ export default function RootLayout({
                 },
               }}
             />
-            </MascotProvider>
+              </MascotProvider>
+            </LanguageProvider>
           </ThemeProvider>
         </AuthProvider>
       </body>

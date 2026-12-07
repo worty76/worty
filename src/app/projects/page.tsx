@@ -6,6 +6,7 @@ import Link from "next/link";
 import { fetchCollectionCached } from "@/lib/firestore-cache";
 import { FaGithub, FaExternalLinkAlt, FaStar } from "react-icons/fa";
 import { LoadingSpinner } from "@/components/ui/LoadingStates";
+import { useLang } from "@/context/lang-context";
 
 interface Project {
   id?: string;
@@ -25,9 +26,9 @@ interface Project {
 
 /** Shared card content — thumbnail, title, description, tech pills, arrow */
 const CATEGORY_FILTERS = [
-  { key: "all", label: "All" },
-  { key: "own", label: "My projects" },
-  { key: "contribute", label: "Contributions" },
+  { key: "all", en: "All", vi: "Tất cả" },
+  { key: "own", en: "My projects", vi: "Dự án cá nhân" },
+  { key: "contribute", en: "Contributions", vi: "Đóng góp" },
 ];
 
 function projectCategory(p: Project): string {
@@ -109,6 +110,8 @@ function CardContent({ project, index }: { project: Project; index: number }) {
 }
 
 export default function ProjectsPage() {
+  const { lang } = useLang();
+  const isVi = lang === "vi";
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -151,13 +154,19 @@ export default function ProjectsPage() {
         <div className="mb-12 mg-head">
           <span className="mg-kana">作品</span>
           <h1 className="secondary-color-text font-heading text-4xl font-bold mb-5">
-            <span className="mg-brush">Projects</span>
+            <span className="mg-brush">{isVi ? "Dự án" : "Projects"}</span>
           </h1>
-          <p className="secondary-color-text opacity-60 text-lg">A collection of things I&apos;ve built and tinkered with.</p>
+          <p className="secondary-color-text opacity-60 text-lg">
+            {isVi
+              ? "Những dự án mình đã xây dựng và đóng góp."
+              : "A collection of things I've built and tinkered with."}
+          </p>
         </div>
 
         {projects.length === 0 ? (
-          <p className="text-center secondary-color-text opacity-40 text-lg">No projects yet. Check back soon!</p>
+          <p className="text-center secondary-color-text opacity-40 text-lg">
+            {isVi ? "Chưa có dự án nào." : "No projects yet. Check back soon!"}
+          </p>
         ) : (
           <>
             {/* Category filter */}
@@ -168,7 +177,7 @@ export default function ProjectsPage() {
                   onClick={() => setCategoryFilter(c.key)}
                   className={`mg-chip ${categoryFilter === c.key ? "is-on" : ""}`}
                 >
-                  {c.label}
+                  {isVi ? c.vi : c.en}
                 </button>
               ))}
             </div>

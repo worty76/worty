@@ -12,8 +12,9 @@ import {
   extractTocHeadings,
   type TocHeading,
 } from "@/components/blog/MarkdownRenderer";
-import { LanguageToggle, type BlogLang as Lang } from "@/components/blog/LanguageToggle";
+import { LanguageToggle } from "@/components/blog/LanguageToggle";
 import { SubscribeBox } from "@/components/blog/SubscribeBox";
+import { useLang } from "@/context/lang-context";
 
 interface MyBlog {
   category: Array<string>;
@@ -30,11 +31,6 @@ interface MyBlog {
   descriptionVi?: string;
   contentVi?: string;
   readingTimeVi?: string;
-}
-
-function getLangPref(): Lang {
-  if (typeof window === "undefined") return "vi";
-  return (localStorage.getItem("blog-lang-preference") as Lang) || "vi";
 }
 
 function ReadingProgressBar() {
@@ -75,16 +71,18 @@ function ReadingProgressBar() {
 function TableOfContents({
   headings,
   activeId,
+  label,
 }: {
   headings: TocHeading[];
   activeId: string;
+  label: string;
 }) {
   if (headings.length < 2) return null;
 
   return (
-    <nav aria-label="Table of contents" className="space-y-1.5">
+    <nav aria-label={label} className="space-y-1.5">
       <p className="font-heading text-xs font-bold secondary-color-text opacity-60 mb-2.5">
-        On this page
+        {label}
       </p>
       <ul className="space-y-1.5 border-l-2 border-dashed border-[rgb(var(--primary-text-rgb)_/_0.25)] pl-3">
         {headings.map((h) => {
@@ -113,15 +111,12 @@ export default function Page({ params }: { params: { id: string } }) {
   const [blog, setBlog] = useState<MyBlog | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [langPref, setLangState] = useState<Lang>("vi");
+  const { lang: langPref, setLang } = useLang();
   const [activeHeadingId, setActiveHeadingId] = useState<string>("");
   const [scrolledPastHeader, setScrolledPastHeader] = useState(false);
 
-  const lang: Lang = TRANSLATIONS_ENABLED ? langPref : "en";
-
-  useEffect(() => {
-    setLangState(getLangPref());
-  }, []);
+  const lang = TRANSLATIONS_ENABLED ? langPref : "en";
+  const isVi = lang === "vi";
 
   useEffect(() => {
     const onScroll = () => setScrolledPastHeader(window.scrollY > 340);
@@ -129,11 +124,6 @@ export default function Page({ params }: { params: { id: string } }) {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-
-  const setLang = (l: Lang) => {
-    setLangState(l);
-    localStorage.setItem("blog-lang-preference", l);
-  };
 
   useEffect(() => {
     async function fetchBlog() {
@@ -278,12 +268,14 @@ export default function Page({ params }: { params: { id: string } }) {
 
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <time className="secondary-color-text opacity-70 text-xs sm:text-sm font-mono">
-                  {new Date(blog.datetime).toLocaleDateString("en-US", {
+                  {new Date(blog.datetime).toLocaleDateString(isVi ? "vi-VN" : "en-US", {
                     year: "numeric",
                     month: "long",
                     day: "numeric",
                   })}
-                  {blog.readingTime && <span> / {displayReadingTime} read</span>}
+                  {blog.readingTime && (
+                    <span> / {isVi ? `${displayReadingTime} đọc` : `${displayReadingTime} read`}</span>
+                  )}
                 </time>
 
                 {TRANSLATIONS_ENABLED && (
@@ -292,7 +284,9 @@ export default function Page({ params }: { params: { id: string } }) {
               </div>
 
               <p className="mt-4">
-                <span className="mg-stamp">100% human-written by Dat</span>
+                <span className="mg-stamp">
+                  {isVi ? "100% do Worty tự viết" : "100% human-written by Worty"}
+                </span>
               </p>
             </header>
 
@@ -313,10 +307,14 @@ export default function Page({ params }: { params: { id: string } }) {
             {showToc && (
               <details className="xl:hidden mb-8 rounded-[4px] border-2 border-[rgb(var(--primary-text-rgb)_/_0.4)] primary-color-bg p-4">
                 <summary className="cursor-pointer font-heading text-sm font-bold secondary-color-text select-none">
-                  Table of contents ({headings.length})
+                  {isVi ? `Mục lục (${headings.length})` : `Table of contents (${headings.length})`}
                 </summary>
                 <div className="mt-3 pt-3 border-t border-dashed border-[rgb(var(--primary-text-rgb)_/_0.2)]">
-                  <TableOfContents headings={headings} activeId={activeHeadingId} />
+                  <TableOfContents
+                    headings={headings}
+                    activeId={activeHeadingId}
+                    label={isVi ? "Mục lục" : "On this page"}
+                  />
                 </div>
               </details>
             )}
@@ -372,13 +370,15 @@ export default function Page({ params }: { params: { id: string } }) {
             <div className="mt-8 mb-8 mx-auto max-w-xl text-center mg-panel mg-static px-6 py-8">
               <span className="mg-end secondary-color-text">おわり</span>
               <h3 className="text-xl font-heading font-semibold secondary-color-text mb-3">
-                Did you enjoy this article?
+                {isVi ? "Bạn thấy bài viết này hữu ích chứ?" : "Did you enjoy this article?"}
               </h3>
               <p className="mb-6 secondary-color-text opacity-80 text-sm sm:text-base">
-                If you found this content helpful, consider supporting my work!
+                {isVi
+                  ? "Nếu bài viết giúp ích cho bạn, bạn có thể ủng hộ mình một ly cà phê nhé!"
+                  : "If you found this content helpful, consider supporting my work!"}
               </p>
               <Link href="/support" className="mg-btn mg-btn-ink">
-                Support My Work
+                {isVi ? "Ủng hộ mình" : "Support My Work"}
               </Link>
             </div>
           </div>
@@ -386,7 +386,11 @@ export default function Page({ params }: { params: { id: string } }) {
           {/* Desktop sticky TOC */}
           {showToc && (
             <aside className="hidden xl:block sticky top-24 pt-2">
-              <TableOfContents headings={headings} activeId={activeHeadingId} />
+              <TableOfContents
+                headings={headings}
+                activeId={activeHeadingId}
+                label={isVi ? "Mục lục" : "On this page"}
+              />
             </aside>
           )}
         </div>

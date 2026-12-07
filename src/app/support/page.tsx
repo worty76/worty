@@ -3,8 +3,11 @@
 import Image from "next/image";
 import { toast } from "react-hot-toast";
 import mbbank from "../../../public/images/mbbank.png";
+import { useLang } from "@/context/lang-context";
 
 export default function Support() {
+  const { lang } = useLang();
+  const isVi = lang === "vi";
   const myBanks = [
     {
       bankLogo: mbbank,
@@ -15,7 +18,7 @@ export default function Support() {
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
-    toast.success("Copied to clipboard!", {
+    toast.success(isVi ? "Đã sao chép số tài khoản!" : "Copied to clipboard!", {
       duration: 2000,
       className: "secondary-color-bg secondary-color-text",
     });
@@ -27,7 +30,9 @@ export default function Support() {
         <div className="mg-head mb-12">
           <span className="mg-kana">応援</span>
           <p className="secondary-color-text duration-1000">
-            If you find my work helpful, you can support me through these channels
+            {isVi
+              ? "Nếu những bài viết hoặc dự án của mình hữu ích, bạn có thể ủng hộ mình qua đây"
+              : "If you find my work helpful, you can support me through these channels"}
           </p>
         </div>
 
@@ -53,7 +58,9 @@ export default function Support() {
                     {bank.message}
                   </p>
                   <p className="mt-2">
-                    <span className="mg-caption !text-[10px]">Click to copy</span>
+                    <span className="mg-caption !text-[10px]">
+                      {isVi ? "Bấm để sao chép" : "Click to copy"}
+                    </span>
                   </p>
                 </div>
               </div>
@@ -64,10 +71,12 @@ export default function Support() {
         <div className="mt-14 text-center">
           <span className="mg-end secondary-color-text">ありがとう</span>
           <p className="text-2xl font-medium secondary-color-text duration-1000">
-            Thanks for Your Support! 🙏
+            {isVi ? "Cảm ơn bạn đã ủng hộ! 🙏" : "Thanks for Your Support! 🙏"}
           </p>
           <p className="mt-2 secondary-color-text duration-1000">
-            Your donation helps me continue creating and maintaining projects
+            {isVi
+              ? "Sự ủng hộ của bạn tiếp thêm động lực để mình tiếp tục viết và chia sẻ"
+              : "Your donation helps me continue creating and maintaining projects"}
           </p>
         </div>
       </div>

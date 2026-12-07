@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchCollectionCached } from "@/lib/firestore-cache";
+import { useLang } from "@/context/lang-context";
 
 interface Milestone {
   id?: string;
@@ -25,6 +26,8 @@ const formatDate = (dateStr: string) => {
 };
 
 export default function TimelinePage() {
+  const { lang } = useLang();
+  const isVi = lang === "vi";
   const [milestones, setMilestones] = useState<Milestone[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -59,10 +62,18 @@ export default function TimelinePage() {
         <div className="mg-head mb-12">
           <span className="mg-kana">歩み</span>
           <h1 className="secondary-color-text font-heading text-4xl font-bold mb-5">
-            My <span className="mg-brush">Journey</span>
+            {isVi ? (
+              <>
+                <span className="mg-brush">Hành trình</span> của mình
+              </>
+            ) : (
+              <>
+                My <span className="mg-brush">Journey</span>
+              </>
+            )}
           </h1>
           <p className="secondary-color-text opacity-60 text-lg">
-            Milestones that shaped my path.
+            {isVi ? "Những cột mốc đáng nhớ trên con đường mình đi." : "Milestones that shaped my path."}
           </p>
         </div>
 

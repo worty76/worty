@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, useCallback, memo } from "react";
 import Image from "next/image";
 import { fetchCollectionCached } from "@/lib/firestore-cache";
+import { useLang } from "@/context/lang-context";
 import {
   FaPlay,
   FaPause,
@@ -90,6 +91,8 @@ const MusicCard = memo(
 MusicCard.displayName = "MusicCard";
 
 export default function Music() {
+  const { lang } = useLang();
+  const isVi = lang === "vi";
   const [music, setMusic] = useState<Music[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -381,21 +384,33 @@ export default function Music() {
         <div className="mb-10 mg-head">
           <span className="mg-kana">音楽</span>
           <h1 className="font-heading text-4xl font-bold secondary-color-text mb-4">
-            Favorite <span className="mg-brush">Music</span>
+            {isVi ? (
+              <>
+                Nhạc <span className="mg-brush">Yêu thích</span>
+              </>
+            ) : (
+              <>
+                Favorite <span className="mg-brush">Music</span>
+              </>
+            )}
           </h1>
-          <p className="text-sm secondary-color-text opacity-50 mt-1">{filteredMusic.length} tracks</p>
+          <p className="text-sm secondary-color-text opacity-50 mt-1">
+            {filteredMusic.length} {isVi ? "bài hát" : "tracks"}
+          </p>
         </div>
 
         {/* Artist filter */}
         {artists.length > 0 && (
           <div className="mb-8">
-            <p className="text-xs uppercase tracking-widest secondary-color-text opacity-30 mb-3">Artists</p>
+            <p className="text-xs uppercase tracking-widest secondary-color-text opacity-30 mb-3">
+              {isVi ? "Nghệ sĩ" : "Artists"}
+            </p>
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => setFilterArtist(null)}
                 className={`mg-chip ${filterArtist === null ? "is-on" : ""}`}
               >
-                All ({music.length})
+                {isVi ? "Tất cả" : "All"} ({music.length})
               </button>
               {artists.map((artist) => (
                 <button

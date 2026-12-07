@@ -32,6 +32,7 @@ export function SubscribeBox({
   defaultLang = "en",
   className = "",
 }: SubscribeBoxProps) {
+  const isVi = defaultLang === "vi";
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -99,7 +100,7 @@ export function SubscribeBox({
 
   return (
     <section
-      aria-label="Subscribe to new articles"
+      aria-label={isVi ? "Đăng ký nhận bài viết mới" : "Subscribe to new articles"}
       className={`mg-panel mg-static px-6 py-7 ${className}`}
     >
       {subscribed && !open ? (
@@ -110,10 +111,12 @@ export function SubscribeBox({
             </span>
             <div>
               <h3 className="font-heading font-bold text-base secondary-color-text">
-                You&apos;re on the list
+                {isVi ? "Bạn đã đăng ký rồi" : "You're on the list"}
               </h3>
               <p className="text-xs sm:text-sm secondary-color-text opacity-65 mt-0.5">
-                I&apos;ll send a quiet email whenever a new article goes live.
+                {isVi
+                  ? "Mình sẽ gửi email mỗi khi có bài viết mới lên sóng."
+                  : "I'll send a quiet email whenever a new article goes live."}
               </p>
             </div>
           </div>
@@ -122,17 +125,19 @@ export function SubscribeBox({
             onClick={() => setOpen(true)}
             className="mg-nav-btn !h-9 px-3 text-xs shrink-0 self-start sm:self-auto"
           >
-            Change email
+            {isVi ? "Đổi email" : "Change email"}
           </button>
         </div>
       ) : !open ? (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h3 className="font-heading font-bold text-lg secondary-color-text">
-              Want a note when I publish next?
+              {isVi ? "Nhận thông báo khi có bài viết mới?" : "Want a note when I publish next?"}
             </h3>
             <p className="text-sm secondary-color-text opacity-70 mt-1">
-              Occasional articles on Go, backend engineering, and distributed systems. No spam, 1-click unsubscribe.
+              {isVi
+                ? "Những bài viết về Go, backend và hệ thống phân tán. Không spam, hủy đăng ký chỉ với 1 bấm."
+                : "Occasional articles on Go, backend engineering, and distributed systems. No spam, 1-click unsubscribe."}
             </p>
           </div>
           <button
@@ -141,7 +146,7 @@ export function SubscribeBox({
             className="mg-btn mg-btn-ink shrink-0 self-start sm:self-auto"
           >
             <FaBell size={13} />
-            <span>Subscribe</span>
+            <span>{isVi ? "Đăng ký" : "Subscribe"}</span>
           </button>
         </div>
       ) : (
@@ -149,10 +154,12 @@ export function SubscribeBox({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="font-heading font-bold text-lg secondary-color-text">
-                Subscribe to new articles
+                {isVi ? "Đăng ký nhận bài viết mới" : "Subscribe to new articles"}
               </h3>
               <p className="text-xs sm:text-sm secondary-color-text opacity-65 mt-0.5">
-                Only when a new post is published. Unsubscribe anytime in one click.
+                {isVi
+                  ? "Chỉ gửi khi có bài mới. Bạn có thể hủy bất kỳ lúc nào."
+                  : "Only when a new post is published. Unsubscribe anytime in one click."}
               </p>
             </div>
             <button
@@ -181,7 +188,11 @@ export function SubscribeBox({
               className="mg-btn mg-btn-ink justify-center shrink-0 disabled:opacity-50"
             >
               {submitting ? <FaSpinner className="animate-spin" size={13} /> : <FaBell size={13} />}
-              <span>{submitting ? "Subscribing..." : "Subscribe"}</span>
+              <span>
+                {submitting
+                  ? isVi ? "Đang đăng ký..." : "Subscribing..."
+                  : isVi ? "Đăng ký" : "Subscribe"}
+              </span>
             </button>
           </div>
         </form>
