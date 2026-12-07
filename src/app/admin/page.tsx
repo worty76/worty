@@ -451,6 +451,7 @@ export default function AdminPage() {
     { label: "Projects", count: stats.projectCount, tab: "projects" as Tab, icon: <FaCode size={16} /> },
     { label: "Bucket list", count: stats.bucketCount, tab: "bucketlist" as Tab, icon: <FaList size={16} /> },
     { label: "Timeline", count: stats.timelineCount, tab: "timeline" as Tab, icon: <FaHistory size={16} /> },
+    { label: "Subscribers", count: stats.subscriberCount, tab: "subscribers" as Tab, icon: <FaBell size={16} /> },
   ];
 
   const renderContent = () => {

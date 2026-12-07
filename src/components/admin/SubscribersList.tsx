@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { collection, deleteDoc, doc, getDocs } from "firebase/firestore";
 import { db } from "@/firebase/config";
 import toast from "react-hot-toast";
-import { FaBell, FaCheck, FaCopy, FaTrash } from "react-icons/fa";
+import { FaBell, FaCheck, FaCopy, FaSearch, FaTrash } from "react-icons/fa";
 import { Button } from "@/components/ui/Button";
 import { FilterButtonGroup } from "@/components/ui/Card";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -21,6 +21,7 @@ export function SubscribersList({ onCountChange }: { onCountChange?: () => void 
   const [items, setItems] = useState<Subscriber[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("Active");
+  const [query, setQuery] = useState("");
   const [copied, setCopied] = useState(false);
   const { confirm, dialog } = useConfirm();
 
@@ -53,13 +54,19 @@ export function SubscribersList({ onCountChange }: { onCountChange?: () => void 
     [items]
   );
 
+  const unsubscribedCount = items.length - activeSubscribers.length;
+
   const visible = useMemo(() => {
-    if (filter === "Active") return activeSubscribers;
-    if (filter === "Unsubscribed") {
-      return items.filter((s) => s.status === "unsubscribed");
-    }
-    return items;
-  }, [items, activeSubscribers, filter]);
+    const base =
+      filter === "Active"
+        ? activeSubscribers
+        : filter === "Unsubscribed"
+          ? items.filter((s) => s.status === "unsubscribed")
+          : items;
+    const q = query.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((s) => s.email?.toLowerCase().includes(q));
+  }, [items, activeSubscribers, filter, query]);
 
   const handleCopyEmails = async () => {
     if (activeSubscribers.length === 0) return;
@@ -99,6 +106,28 @@ export function SubscribersList({ onCountChange }: { onCountChange?: () => void 
 
   return (
     <div className="space-y-5">
+      {/* Quick summary counts */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-[4px] border-2 border-[rgb(var(--primary-text-rgb)_/_0.45)] p-3.5 bg-[rgb(var(--primary-text-rgb)_/_0.03)]">
+          <p className="text-xs font-heading secondary-color-text opacity-65">Active</p>
+          <p className="font-mono text-2xl font-bold secondary-color-text mt-1 tabular-nums">
+            {activeSubscribers.length}
+          </p>
+        </div>
+        <div className="rounded-[4px] border-2 border-[rgb(var(--primary-text-rgb)_/_0.28)] p-3.5 bg-[rgb(var(--primary-text-rgb)_/_0.02)]">
+          <p className="text-xs font-heading secondary-color-text opacity-65">Unsubscribed</p>
+          <p className="font-mono text-2xl font-bold secondary-color-text opacity-70 mt-1 tabular-nums">
+            {unsubscribedCount}
+          </p>
+        </div>
+        <div className="rounded-[4px] border-2 border-[rgb(var(--primary-text-rgb)_/_0.28)] p-3.5 bg-[rgb(var(--primary-text-rgb)_/_0.02)]">
+          <p className="text-xs font-heading secondary-color-text opacity-65">Total</p>
+          <p className="font-mono text-2xl font-bold secondary-color-text mt-1 tabular-nums">
+            {items.length}
+          </p>
+        </div>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <FilterButtonGroup
           filters={["Active", "Unsubscribed", "All"]}
@@ -106,16 +135,32 @@ export function SubscribersList({ onCountChange }: { onCountChange?: () => void 
           onFilterChange={setFilter}
         />
 
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={activeSubscribers.length === 0}
-          onClick={handleCopyEmails}
-          icon={copied ? <FaCheck size={11} /> : <FaCopy size={11} />}
-        >
-          {copied ? "Copied" : `Copy active (${activeSubscribers.length})`}
-        </Button>
+        <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+          <div className="relative flex-1 sm:w-56">
+            <FaSearch
+              size={11}
+              className="absolute left-3 top-1/2 -translate-y-1/2 secondary-color-text opacity-45 pointer-events-none"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search email..."
+              className="w-full pl-8 pr-3 py-1.5 text-xs border-2 border-[rgb(var(--primary-text-rgb)_/_0.35)] rounded-[4px] bg-[rgb(var(--primary-text-rgb)_/_0.04)] secondary-color-text placeholder:text-secondary-color/40 focus:outline-none focus:border-[rgb(var(--primary-text-rgb)_/_0.85)]"
+            />
+          </div>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={activeSubscribers.length === 0}
+            onClick={handleCopyEmails}
+            icon={copied ? <FaCheck size={11} /> : <FaCopy size={11} />}
+          >
+            {copied ? "Copied" : `Copy (${activeSubscribers.length})`}
+          </Button>
+        </div>
       </div>
 
       {visible.length === 0 ? (
