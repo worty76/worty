@@ -124,7 +124,7 @@ export function GridBackground() {
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme"],
+      attributeFilter: ["data-theme", "data-style"],
     });
 
     window.addEventListener("resize", onResize);

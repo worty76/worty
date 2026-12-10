@@ -156,7 +156,7 @@ export function NetworkBackground() {
       });
       themeObserver.observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ["data-theme"],
+        attributeFilter: ["data-theme", "data-style"],
       });
       window.addEventListener("resize", drawQuietPaper);
       return () => {
@@ -676,7 +676,7 @@ export function NetworkBackground() {
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme"],
+      attributeFilter: ["data-theme", "data-style"],
     });
 
     window.addEventListener("resize", onResize);
@@ -704,7 +704,7 @@ export function NetworkBackground() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 h-full w-full"
+      className="site-bg pointer-events-none fixed inset-0 -z-10 h-full w-full"
     />
   );
 }

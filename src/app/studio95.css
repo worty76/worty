@@ -1,0 +1,529 @@
+/* =====================================================================
+   Studio '95 style for worty
+   Active only while <html data-style="studio95"> (navbar switch; each visit
+   starts with a 50/50 coin flip, see src/lib/retro-palettes.ts).
+
+   Look: a 1990s desktop. Dithered desktop in the visit's palette color, a
+   classic menu bar, the page inside a window with a striped title bar,
+   close/zoom boxes and a status bar, 1px ink outlines with hard 2px shadows,
+   and a rainbow of category colors drawn from a random retro palette.
+
+   Built on the Studio '95 tokens (src/styles/studio-95/, copied unmodified
+   from design-foundry). Category colors come from the --rc* slots that
+   retroBootScript() injects; they fall back to the Studio '95 category tokens.
+   The two rgb triplets in section 1 are raw because the site's Tailwind
+   classes need channels for alpha (rgb(var(--x) / 0.4)); they equal
+   surface-background (cream 50) and page-foreground (ink 900).
+
+   manga.css is untouched; every themed rule is scoped under the attribute.
+   ===================================================================== */
+
+/* ---------- 0. Window chrome is invisible in the manga style ---------- */
+.rw,
+.rw-body {
+  display: contents;
+}
+.rw-bar,
+.rw-status {
+  display: none;
+}
+
+/* ---------- 1. Theme variables: cream paper, ink text, light only ---------- */
+:root[data-style="studio95"],
+:root[data-style="studio95"][data-theme="reversed"] {
+  --color-primary-bg: var(--s95-color-surface-background);
+  --color-primary-text: var(--s95-color-page-foreground);
+  --primary-bg-rgb: 248 243 237;
+  --primary-text-rgb: 31 26 23;
+  --color-surface: var(--s95-color-panel-background);
+  --s95x-ink: var(--s95-color-page-foreground);
+  color-scheme: light;
+}
+
+/* palette slot defaults (zero specificity, so the injected palette always wins) */
+:where(:root) {
+  --rc-desktop: var(--s95-color-desktop-background);
+  --rc1-bg: var(--s95-color-category-rose-background);
+  --rc1-fg: var(--s95-color-category-rose-foreground);
+  --rc2-bg: var(--s95-color-category-coral-background);
+  --rc2-fg: var(--s95-color-category-coral-foreground);
+  --rc3-bg: var(--s95-color-category-amber-background);
+  --rc3-fg: var(--s95-color-category-amber-foreground);
+  --rc4-bg: var(--s95-color-category-sage-background);
+  --rc4-fg: var(--s95-color-category-sage-foreground);
+  --rc5-bg: var(--s95-color-category-blue-background);
+  --rc5-fg: var(--s95-color-category-blue-foreground);
+  --rc6-bg: var(--s95-color-category-slate-background);
+  --rc6-fg: var(--s95-color-category-slate-foreground);
+  --rc7-bg: var(--s95-color-category-lavender-background);
+  --rc7-fg: var(--s95-color-category-lavender-foreground);
+}
+
+/* fonts: next/font defines its variables on <body>, so override them there */
+html[data-style="studio95"] body {
+  --font-heading: var(--font-s95-mono), "IBM Plex Mono", ui-monospace, monospace;
+  --font-body: var(--font-s95-mono), "IBM Plex Mono", ui-monospace, monospace;
+  --font-mono: var(--font-s95-mono), "IBM Plex Mono", ui-monospace, monospace;
+  --font-reading: var(--font-s95-reading), "Literata", Georgia, serif;
+  --font-pixel: var(--font-s95-pixel), "VT323", ui-monospace, monospace;
+  color: var(--s95x-ink);
+}
+
+html[data-style="studio95"] ::selection {
+  background: var(--s95-color-selection-background);
+  color: var(--s95-color-selection-foreground);
+}
+html[data-style="studio95"] :focus-visible {
+  outline: 2px solid var(--s95-color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---------- 2. Category colors: named slots and cycling lists ---------- */
+html[data-style="studio95"] [data-color="rose"],
+html[data-style="studio95"] :is(.grid, .blog-list, .corner-links, .explore-links) > :nth-child(7n + 1) {
+  --cat-bg: var(--rc1-bg);
+  --cat-fg: var(--rc1-fg);
+}
+html[data-style="studio95"] [data-color="coral"],
+html[data-style="studio95"] :is(.grid, .blog-list, .corner-links, .explore-links) > :nth-child(7n + 2) {
+  --cat-bg: var(--rc2-bg);
+  --cat-fg: var(--rc2-fg);
+}
+html[data-style="studio95"] [data-color="amber"],
+html[data-style="studio95"] :is(.grid, .blog-list, .corner-links, .explore-links) > :nth-child(7n + 3) {
+  --cat-bg: var(--rc3-bg);
+  --cat-fg: var(--rc3-fg);
+}
+html[data-style="studio95"] [data-color="sage"],
+html[data-style="studio95"] :is(.grid, .blog-list, .corner-links, .explore-links) > :nth-child(7n + 4) {
+  --cat-bg: var(--rc4-bg);
+  --cat-fg: var(--rc4-fg);
+}
+html[data-style="studio95"] [data-color="blue"],
+html[data-style="studio95"] :is(.grid, .blog-list, .corner-links, .explore-links) > :nth-child(7n + 5) {
+  --cat-bg: var(--rc5-bg);
+  --cat-fg: var(--rc5-fg);
+}
+html[data-style="studio95"] [data-color="slate"],
+html[data-style="studio95"] :is(.grid, .blog-list, .corner-links, .explore-links) > :nth-child(7n + 6) {
+  --cat-bg: var(--rc6-bg);
+  --cat-fg: var(--rc6-fg);
+}
+html[data-style="studio95"] [data-color="lavender"],
+html[data-style="studio95"] :is(.grid, .blog-list, .corner-links, .explore-links) > :nth-child(7n + 7) {
+  --cat-bg: var(--rc7-bg);
+  --cat-fg: var(--rc7-fg);
+}
+
+/* ---------- 3. Desktop: palette color with a 1-bit dither ---------- */
+/* (!important beats the inline backgroundColor that layout.tsx puts on <html>) */
+html[data-style="studio95"]:not([data-bare]) {
+  background-color: var(--rc-desktop) !important;
+  background-image: radial-gradient(color-mix(in srgb, var(--s95x-ink) 24%, transparent) 0.8px, transparent 1.1px);
+  background-size: 4px 4px;
+}
+html[data-style="studio95"] .site-bg {
+  display: none;
+}
+
+/* ---------- 4. Menu bar ---------- */
+html[data-style="studio95"] .site-nav {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  background: var(--s95-color-page-background);
+  border-bottom: 1px solid var(--s95x-ink);
+  color: var(--s95x-ink);
+}
+html[data-style="studio95"] .site-nav .mg-nav-btn {
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: var(--s95-radius-item);
+  background: transparent;
+  color: var(--s95x-ink);
+  box-shadow: none;
+}
+/* classic menus invert on hover */
+html[data-style="studio95"] .site-nav .mg-nav-btn:hover,
+html[data-style="studio95"] .site-nav .mg-nav-btn.is-active:not([data-color]) {
+  background: var(--s95x-ink);
+  color: var(--s95-color-page-background);
+  box-shadow: none;
+}
+html[data-style="studio95"] .site-nav .style-switch[aria-pressed="true"] {
+  border-color: var(--s95x-ink);
+  background: var(--rc3-bg);
+  color: var(--rc3-fg);
+}
+html[data-style="studio95"] .site-nav .mg-nav-btn[data-color] {
+  border-color: var(--s95x-ink);
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+}
+html[data-style="studio95"] .site-nav .mg-nav-btn[data-color]:hover {
+  box-shadow: var(--s95-shadow-classic);
+  transform: translate(-1px, -1px);
+}
+html[data-style="studio95"] .site-nav .mg-nav-btn[data-color].is-active {
+  box-shadow: var(--s95-shadow-classic);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+/* ---------- 5. The window ---------- */
+html[data-style="studio95"] .rw {
+  display: block;
+  position: relative;
+  width: min(1180px, calc(100% - 24px));
+  margin: 20px auto 64px;
+  border: 1px solid var(--s95x-ink);
+  border-radius: var(--s95-radius-item);
+  background: var(--color-primary-bg);
+  box-shadow: var(--s95-shadow-classic);
+}
+html[data-style="studio95"] .rw-body {
+  display: block;
+}
+/* title bar: six pinstripes, title and boxes knock them out */
+html[data-style="studio95"] .rw-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 25px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--s95x-ink);
+  border-radius: var(--s95-radius-item) var(--s95-radius-item) 0 0;
+  background-color: var(--s95-color-window-title-background);
+  background-image: repeating-linear-gradient(to bottom, var(--s95x-ink) 0 1px, transparent 1px 3px);
+  background-size: calc(100% - 16px) 16px;
+  background-position: 8px 5px;
+  background-repeat: no-repeat;
+}
+html[data-style="studio95"] .rw-title {
+  margin: 0 auto;
+  padding: 0 var(--s95-component-title-bar-title-padding);
+  background: var(--s95-color-window-title-background);
+  color: var(--s95x-ink);
+  font-family: var(--font-pixel);
+  font-size: 21px;
+  line-height: 24px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-style="studio95"] .rw-box {
+  position: relative;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--s95x-ink);
+  background: var(--s95-color-window-title-background);
+  box-shadow: 0 0 0 2px var(--s95-color-window-title-background);
+}
+html[data-style="studio95"] .rw-zoom::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border-right: 1px solid var(--s95x-ink);
+  border-bottom: 1px solid var(--s95x-ink);
+}
+html[data-style="studio95"] .rw-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 4px 10px;
+  border-top: 1px solid var(--s95x-ink);
+  border-radius: 0 0 var(--s95-radius-item) var(--s95-radius-item);
+  background: var(--s95-color-window-title-background);
+  color: var(--s95-color-page-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+}
+html[data-style="studio95"] .rw-palette::before {
+  content: "palette: " var(--rc-name, "Studio '95 \00b7 1995");
+}
+/* the visit's seven colors as a little swatch strip */
+html[data-style="studio95"] .rw-palette::after {
+  content: "";
+  display: inline-block;
+  width: 84px;
+  height: 10px;
+  margin-left: 8px;
+  vertical-align: -1px;
+  border: 1px solid var(--s95x-ink);
+  background: linear-gradient(
+    to right,
+    var(--rc1-bg) 0 14.3%,
+    var(--rc2-bg) 0 28.6%,
+    var(--rc3-bg) 0 42.9%,
+    var(--rc4-bg) 0 57.1%,
+    var(--rc5-bg) 0 71.4%,
+    var(--rc6-bg) 0 85.7%,
+    var(--rc7-bg) 0
+  );
+}
+@media (max-width: 640px) {
+  html[data-style="studio95"] .rw {
+    width: calc(100% - 12px);
+    margin-top: 10px;
+  }
+}
+
+/* ---------- 6. Type: pixel display headings ---------- */
+html[data-style="studio95"] :is(h1, h2) {
+  font-family: var(--font-pixel);
+  font-weight: 400;
+  font-size-adjust: 0.5;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- 7. Buttons and controls: outlined, bevelled, invert on press ---------- */
+html[data-style="studio95"] :is(.mg-nav-btn, .mg-btn, .mg-icon-btn, .mg-chip) {
+  border: 1px solid var(--s95x-ink);
+  border-radius: var(--s95-radius-control);
+  background: var(--s95-color-button-background);
+  color: var(--s95-color-button-foreground);
+  box-shadow: var(--s95-bevel-raised);
+  transform: none;
+  font-family: var(--font-heading);
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+html[data-style="studio95"] :is(.mg-nav-btn, .mg-btn, .mg-icon-btn, .mg-chip):hover {
+  background: var(--s95-color-button-background-hover);
+  color: var(--s95-color-button-foreground);
+  box-shadow: var(--s95-bevel-raised);
+  transform: none;
+}
+html[data-style="studio95"] :is(.mg-nav-btn, .mg-btn, .mg-icon-btn, .mg-chip):active {
+  background: var(--s95x-ink);
+  color: var(--s95-color-page-background);
+  box-shadow: none;
+  transform: none;
+}
+html[data-style="studio95"] :is(.mg-nav-btn.is-active, .mg-btn-ink, .mg-chip.is-on) {
+  background: var(--s95-color-accent-background);
+  color: var(--s95-color-accent-foreground);
+  box-shadow: none;
+  transform: none;
+}
+html[data-style="studio95"] :is(.mg-nav-btn.is-active, .mg-btn-ink, .mg-chip.is-on):hover {
+  background: var(--s95-color-accent-strong);
+  color: var(--s95-color-accent-foreground);
+}
+/* homepage shortcuts: colored chips with a hard drop shadow */
+html[data-style="studio95"] :is(.corner-links, .explore-links) > .mg-nav-btn {
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+  box-shadow: var(--s95-shadow-classic);
+}
+html[data-style="studio95"] :is(.corner-links, .explore-links) > .mg-nav-btn:hover {
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+  box-shadow: var(--s95-shadow-classic);
+  transform: translate(-1px, -1px);
+}
+html[data-style="studio95"] :is(.corner-links, .explore-links) > .mg-nav-btn:active {
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+
+html[data-style="studio95"] .mg-check {
+  border: 1px solid var(--s95x-ink);
+  border-radius: var(--s95-radius-none);
+}
+html[data-style="studio95"] .mg-check.is-done {
+  background: var(--s95x-ink);
+  color: var(--s95-color-page-background);
+}
+html[data-style="studio95"] .mg-bar {
+  border: 1px solid var(--s95x-ink);
+  border-radius: var(--s95-radius-none);
+  box-shadow: var(--s95-bevel-sunken);
+}
+/* striped "copying files…" progress fill */
+html[data-style="studio95"] .mg-bar > div {
+  background: repeating-linear-gradient(90deg, var(--rc5-bg) 0 6px, transparent 6px 8px);
+}
+
+/* ---------- 8. Panels, pictures, quotes ---------- */
+html[data-style="studio95"] .mg-panel,
+html[data-style="studio95"] .mg-static {
+  background: var(--s95-color-window-background);
+  border: 1px solid var(--s95x-ink);
+  border-top: 8px solid var(--cat-bg, var(--rc5-bg));
+  border-radius: var(--s95-radius-item);
+  box-shadow: 0 -1px 0 var(--s95x-ink), var(--s95-shadow-classic);
+  transition: transform 0.12s ease;
+}
+html[data-style="studio95"] .mg-panel:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 0 -1px 0 var(--s95x-ink), 3px 3px 0 var(--s95x-ink);
+}
+html[data-style="studio95"] .mg-panel:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0 -1px 0 var(--s95x-ink);
+}
+html[data-style="studio95"] .mg-static:hover,
+html[data-style="studio95"] .mg-static:active {
+  transform: none;
+  box-shadow: 0 -1px 0 var(--s95x-ink), var(--s95-shadow-classic);
+}
+html[data-style="studio95"] :is(.mg-frame, .mg-img) {
+  border: 1px solid var(--s95x-ink);
+  border-radius: var(--s95-radius-item);
+  box-shadow: var(--s95-shadow-classic);
+}
+html[data-style="studio95"] .mg-frame {
+  padding: 5px;
+  background: var(--s95-color-window-background);
+}
+html[data-style="studio95"] .mg-quote {
+  border: 1px solid var(--s95x-ink);
+  border-left: 6px solid var(--rc1-bg);
+  border-radius: var(--s95-radius-item);
+  background: var(--s95-color-panel-background);
+  box-shadow: var(--s95-shadow-classic);
+}
+html[data-style="studio95"] .mg-tone {
+  display: none;
+}
+
+/* ---------- 9. Headings, stamps, captions ---------- */
+html[data-style="studio95"] .mg-head::before {
+  display: none;
+}
+html[data-style="studio95"] .mg-kana,
+html[data-style="studio95"] .mg-no {
+  color: var(--s95-color-link-foreground);
+}
+html[data-style="studio95"] .mg-section::before {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--s95x-ink);
+  background: var(--rc2-bg);
+  transform: none;
+}
+html[data-style="studio95"] .mg-section::after {
+  height: 6px;
+  border-top: 0;
+  background-image: repeating-linear-gradient(to bottom, var(--s95x-ink) 0 1px, transparent 1px 3px);
+  opacity: 0.35;
+}
+/* brush stroke -> highlighter marker in a palette color */
+html[data-style="studio95"] .mg-brush {
+  isolation: isolate;
+}
+html[data-style="studio95"] .mg-brush::after {
+  z-index: -1;
+  bottom: 0.02em;
+  height: 0.45em;
+  border-radius: 0;
+  background: var(--rc3-bg);
+  opacity: 0.75;
+  -webkit-mask: none;
+  mask: none;
+}
+html[data-style="studio95"] .mg-stamp {
+  border: 1px solid var(--s95x-ink);
+  border-radius: var(--s95-radius-item);
+  background: var(--rc3-bg);
+  color: var(--rc3-fg);
+  transform: none;
+  box-shadow: var(--s95-shadow-classic);
+}
+html[data-style="studio95"] .mg-caption {
+  border: 1px solid var(--s95x-ink);
+  border-radius: var(--s95-radius-item);
+  background: var(--s95-color-panel-background);
+  color: var(--s95-color-panel-foreground);
+}
+html[data-style="studio95"] .old-site-link {
+  border-color: var(--s95x-ink);
+  box-shadow: var(--s95-shadow-classic);
+}
+html[data-style="studio95"] .old-site-link:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--s95-shadow-classic);
+}
+
+/* ---------- 10. Article list: rainbow folder rows ---------- */
+html[data-style="studio95"] .blog-list {
+  gap: 8px;
+}
+html[data-style="studio95"] .blog-list > * {
+  border-top-width: 0 !important;
+}
+html[data-style="studio95"] .blog-row {
+  --color-primary-text: var(--cat-fg);
+  padding: 10px 14px !important;
+  border: 1px solid var(--s95x-ink);
+  border-radius: var(--s95-radius-item);
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+html[data-style="studio95"] .blog-row .opacity-55 {
+  opacity: 0.9;
+}
+html[data-style="studio95"] a.blog-row:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--s95-shadow-classic);
+}
+
+/* ---------- 11. Article body: Literata for reading, teal links, cream code ---------- */
+html[data-style="studio95"] .md-body :is(p, li, blockquote, td),
+html[data-style="studio95"] .md-body :is(p, li, blockquote, td) :not(code, code *) {
+  font-family: var(--font-reading);
+}
+html[data-style="studio95"] .md-link,
+html[data-style="studio95"] .md-link * {
+  color: var(--s95-color-link-foreground);
+  font-weight: 600;
+  text-decoration-line: underline;
+  text-decoration-color: var(--s95-color-link-underline);
+  text-decoration-thickness: 2px;
+}
+html[data-style="studio95"] .md-link:hover {
+  text-decoration-color: currentColor;
+}
+
+html[data-style="studio95"] .mg-code {
+  background: var(--s95-color-code-background) !important;
+  border: 1px solid var(--s95x-ink);
+  border-radius: var(--s95-radius-item) !important;
+  box-shadow: var(--s95-shadow-classic);
+}
+html[data-style="studio95"] .mg-code > div:first-child {
+  background: var(--s95-color-window-title-background);
+  border-bottom-color: var(--s95x-ink);
+}
+html[data-style="studio95"] .mg-code > div:first-child :is(span, button) {
+  color: var(--s95-color-page-muted) !important;
+}
+html[data-style="studio95"] .mg-code > div:first-child button:hover {
+  background: var(--s95-color-button-background-hover);
+}
+html[data-style="studio95"] .prose pre {
+  background-color: var(--s95-color-code-background) !important;
+  border: 1px solid var(--s95x-ink) !important;
+  border-radius: var(--s95-radius-item) !important;
+}
+html[data-style="studio95"] .mg-code code,
+html[data-style="studio95"] .prose pre code {
+  color: var(--s95-color-code-foreground) !important;
+}
+html[data-style="studio95"] pre {
+  background-color: var(--s95-color-code-background);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-style="studio95"] :is(.mg-panel, .blog-row) {
+    transition: none;
+  }
+}

@@ -157,7 +157,7 @@ export default function Home() {
       </section>
 
       {/* Mobile exploration links (desktop uses the quiet corner links below) */}
-      <footer className="mt-12 pt-6 border-t border-dashed border-[rgb(var(--primary-text-rgb)_/_0.2)] flex flex-wrap items-center gap-2.5 md:hidden pb-14">
+      <footer className="explore-links mt-12 pt-6 border-t border-dashed border-[rgb(var(--primary-text-rgb)_/_0.2)] flex flex-wrap items-center gap-2.5 md:hidden pb-14">
         {DISPLAY_HALL_ENABLED && (
           <Link href="/systems" className="mg-nav-btn px-3 !h-9 text-xs">
             {isVi ? "Phòng trưng bày" : "Display hall"}
@@ -196,7 +196,7 @@ export default function Home() {
       </a>
 
       {/* Desktop corner shortcuts */}
-      <div className="hidden md:flex fixed bottom-8 right-8 z-10 flex-col items-end gap-2.5">
+      <div className="corner-links hidden md:flex fixed bottom-8 right-8 z-10 flex-col items-end gap-2.5">
         {DISPLAY_HALL_ENABLED && (
           <Link href="/systems" className="mg-nav-btn !h-9 px-3 text-xs group">
             <span>{isVi ? "Phòng trưng bày" : "Display hall"}</span>

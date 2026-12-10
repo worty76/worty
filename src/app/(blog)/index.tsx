@@ -119,7 +119,7 @@ const BlogCard = memo(({ post, lang }: { post: BlogPost; lang: Lang }) => {
   return isPublished ? (
     <Link
       href={`/${docId}`}
-      className="flex flex-col gap-1.5 py-4 first:pt-2 group"
+      className="blog-row flex flex-col gap-1.5 py-4 first:pt-2 group"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
@@ -131,7 +131,7 @@ const BlogCard = memo(({ post, lang }: { post: BlogPost; lang: Lang }) => {
       {metaRow}
     </Link>
   ) : (
-    <div className="flex flex-col gap-1.5 py-4 first:pt-2 cursor-not-allowed opacity-70">
+    <div className="blog-row flex flex-col gap-1.5 py-4 first:pt-2 cursor-not-allowed opacity-70">
       <h3 className="article-title text-lg sm:text-xl font-heading font-semibold leading-snug secondary-color-text">
         <span ref={titleRef} className="inline">
           {displayTitle}
@@ -216,7 +216,7 @@ export default function Blog() {
 
   return (
     <div className="w-full max-w-4xl py-2">
-      <div className="flex flex-col divide-y divide-dashed divide-[rgb(var(--primary-text-rgb)_/_0.14)]">
+      <div className="blog-list flex flex-col divide-y divide-dashed divide-[rgb(var(--primary-text-rgb)_/_0.14)]">
         {visiblePosts.map((post) => (
           <BlogCard key={post.docId} post={post} lang={lang} />
         ))}

@@ -208,7 +208,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
       return (
         <a
           href={href}
-          className="secondary-color-text underline decoration-[rgb(var(--primary-text-rgb)_/_0.45)] underline-offset-4 hover:decoration-current transition-colors font-medium"
+          className="md-link secondary-color-text underline decoration-[rgb(var(--primary-text-rgb)_/_0.45)] underline-offset-4 hover:decoration-current transition-colors font-medium"
           target={isExternal ? "_blank" : undefined}
           rel={isExternal ? "noopener noreferrer" : undefined}
           {...props}
@@ -337,7 +337,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
   };
 
   return (
-    <div className={className}>
+    <div className={`md-body ${className}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeRaw]}

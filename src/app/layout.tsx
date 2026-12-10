@@ -1,6 +1,8 @@
 import "./globals.css";
 import "./manga.css";
-import { Chakra_Petch, Be_Vietnam_Pro, Shippori_Mincho, JetBrains_Mono, Caveat, Patrick_Hand } from "next/font/google";
+import "../styles/studio-95/studio-95.tokens.css";
+import "./studio95.css";
+import { Chakra_Petch, Be_Vietnam_Pro, Shippori_Mincho, JetBrains_Mono, Caveat, Patrick_Hand, IBM_Plex_Mono, Literata, VT323 } from "next/font/google";
 import type { Metadata, Viewport } from "next";
 import { SiteNavbar } from "../components/layouts/SiteNavbar";
 import { NetworkBackground } from "@/components/fun/NetworkBackground";
@@ -8,6 +10,9 @@ import { MascotLayer } from "@/components/fun/MascotLayer";
 import { MascotToolbar } from "@/components/fun/MascotToolbar";
 import { MascotProvider } from "@/context/mascot-context";
 import { ThemeProvider } from "@/context/theme-context";
+import { StyleProvider } from "@/context/style-context";
+import { retroBootScript } from "@/lib/retro-palettes";
+import { RetroWindow } from "@/components/layouts/RetroWindow";
 import { LanguageProvider } from "@/context/lang-context";
 import { AuthProvider } from "@/context/auth-context";
 import { RouteAnalytics } from "@/components/RouteAnalytics";
@@ -90,6 +95,32 @@ const hand = Patrick_Hand({
   weight: "400",
 });
 
+// Studio '95 style fonts (only fetched when that style is active, so no preload)
+const s95Mono = IBM_Plex_Mono({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-s95-mono",
+  display: "swap",
+  weight: ["400", "500", "600", "700"],
+  preload: false,
+});
+
+const s95Pixel = VT323({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-s95-pixel",
+  display: "swap",
+  weight: "400",
+  preload: false,
+});
+
+const s95Reading = Literata({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-s95-reading",
+  display: "swap",
+  style: ["normal", "italic"],
+  preload: false,
+});
+
+
 export default function RootLayout({
   children,
 }: {
@@ -105,18 +136,19 @@ export default function RootLayout({
         <meta name="description" content={SITE_DESCRIPTION} />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem("theme-preference")==="reversed"){document.documentElement.setAttribute("data-theme","reversed")}}catch(e){}`,
+            __html: `try{if(localStorage.getItem("theme-preference")==="reversed"){document.documentElement.setAttribute("data-theme","reversed")}}catch(e){}` + retroBootScript(),
           }}
         />
       </head>
       <body
         suppressHydrationWarning={true}
-        className={`${heading.variable} ${body.variable} ${jp.variable} ${mono.variable} ${sketch.variable} ${hand.variable} font-sans antialiased transition-colors duration-1000`}
+        className={`${heading.variable} ${body.variable} ${jp.variable} ${mono.variable} ${sketch.variable} ${hand.variable} ${s95Mono.variable} ${s95Reading.variable} ${s95Pixel.variable} font-sans antialiased transition-colors duration-1000`}
       >
         {/* Living service-mesh background */}
         <NetworkBackground />
         <AuthProvider>
           <ThemeProvider>
+          <StyleProvider>
             <LanguageProvider>
               <MascotProvider>
               <NextTopLoader
@@ -130,7 +162,7 @@ export default function RootLayout({
               <RouteAnalytics />
               <MascotLayer />
               <MascotToolbar />
-              {children}
+              <RetroWindow>{children}</RetroWindow>
             <Toaster
               position="top-right"
               containerStyle={{
@@ -165,6 +197,7 @@ export default function RootLayout({
             />
               </MascotProvider>
             </LanguageProvider>
+          </StyleProvider>
           </ThemeProvider>
         </AuthProvider>
       </body>
